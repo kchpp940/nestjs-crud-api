@@ -1,11 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import {
-  CreateProductDto,
-  UpdateProductDto,
-  DeleteProductResponseDto,
-} from './dto/index';
+import { CreateProductDto, UpdateProductDto } from './dto/index';
 import { Product } from './product.entity';
 
 @Injectable()
@@ -19,11 +15,17 @@ export class ProductsService {
   }
 
   async getOneById(id: number): Promise<Product> {
-    const product = await this.productRepository.findOneBy({ product_id: id });
-    if (!product) {
-      throw new NotFoundException(`Product with id ${id} not found.`);
+    try {
+      return await this.productRepository.findOneOrFail({
+        where: { product_id: id },
+      });
+    } catch (err) {
+      console.log('Get one product by id error: ', err.message ?? err);
+      throw new HttpException(
+        `Product with id ${id} not found.`,
+        HttpStatus.NOT_FOUND,
+      );
     }
-    return product;
   }
 
   async create(product: CreateProductDto): Promise<Product> {
@@ -32,31 +34,34 @@ export class ProductsService {
   }
 
   async update(id: number, product: UpdateProductDto): Promise<Product> {
-    const foundProduct = await this.productRepository.findOneBy({
+    let foundProduct = await this.productRepository.findOneBy({
       product_id: id,
     });
 
     if (!foundProduct) {
-      throw new NotFoundException(`Product with id ${id} not found.`);
+      throw new HttpException(
+        `Product with id ${id} not found.`,
+        HttpStatus.NOT_FOUND,
+      );
     }
 
-    const updatedProduct = { ...foundProduct, ...product, updated_at: new Date() };
-    return await this.productRepository.save(updatedProduct);
+    foundProduct = { ...foundProduct, ...product, updated_at: new Date() };
+    return await this.productRepository.save(foundProduct);
   }
 
-  async delete(id: number): Promise<DeleteProductResponseDto> {
+  async delete(id: number): Promise<number> {
     const foundProduct = await this.productRepository.findOneBy({
       product_id: id,
     });
 
     if (!foundProduct) {
-      throw new NotFoundException(`Product with id ${id} not found.`);
+      throw new HttpException(
+        `Product with id ${id} not found.`,
+        HttpStatus.NOT_FOUND,
+      );
     }
 
     await this.productRepository.delete(id);
-    return {
-      product_id: id,
-      message: `Product with id ${id} has been deleted successfully.`,
-    };
+    return foundProduct.product_id;
   }
 }

@@ -6,25 +6,12 @@ import {
   Delete,
   Param,
   ParseIntPipe,
-  UsePipes,
-  ValidationPipe,
   Patch,
 } from '@nestjs/common';
-import {
-  ApiOperation,
-  ApiParam,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-import {
-  CreateProductDto,
-  UpdateProductDto,
-  DeleteProductResponseDto,
-} from './dto/index';
+import { CreateProductDto, UpdateProductDto } from './dto/index';
 import { Product } from './product.entity';
 import { ProductsService } from './products.service';
 
-@ApiTags('products')
 @Controller('products')
 export class ProductsController {
   constructor(private productsService: ProductsService) {}
@@ -45,7 +32,6 @@ export class ProductsController {
   }
 
   @Patch(':id')
-  @UsePipes(ValidationPipe)
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() product: UpdateProductDto,
@@ -54,27 +40,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a product by ID' })
-  @ApiParam({
-    name: 'id',
-    description: 'The ID of the product to delete',
-    type: 'integer',
-    example: 1,
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Product successfully deleted',
-    type: DeleteProductResponseDto,
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Invalid ID format (must be an integer)',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Product with the specified ID does not exist',
-  })
-  async delete(@Param('id', ParseIntPipe) id: number): Promise<DeleteProductResponseDto> {
+  async delete(@Param('id') id: number): Promise<number> {
     return this.productsService.delete(id);
   }
 }
