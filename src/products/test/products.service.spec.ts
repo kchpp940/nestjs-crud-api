@@ -77,33 +77,66 @@ describe('ProductsService', () => {
   });
 
   describe('update', () => {
-    it('should update a product', async () => {
-      const updatedProduct = await service.update(1, productStub());
-      expect(updatedProduct).toEqual({
-        ...productStub(),
-        updated_at: updatedProduct.updated_at,
-      });
+    it('should update a product with all fields', async () => {
+      const { name, price, description } = productStub();
+      const updatedProduct = await service.update(1, { name, price, description });
+      expect(updatedProduct).toEqual(productStub());
       expect(productRepository.findOneBy).toBeCalledTimes(1);
-      expect(productRepository.findOneBy).toBeCalledWith({
-        product_id: 1,
-      });
-      expect(productRepository.save).toBeCalledTimes(1);
-      expect(productRepository.save).toBeCalledWith(updatedProduct);
+      expect(productRepository.findOneBy).toBeCalledWith({ product_id: 1 });
+      expect(productRepository.update).toBeCalledTimes(1);
+      expect(productRepository.update).toBeCalledWith(1, { name, price, description });
+      expect(productRepository.findOneByOrFail).toBeCalledTimes(1);
+      expect(productRepository.findOneByOrFail).toBeCalledWith({ product_id: 1 });
     });
 
-    it("should return an http error when product id doesn't exist", async () => {
+    it('should update a product with partial fields', async () => {
+      jest.clearAllMocks();
+      const { name } = productStub();
+      const updatedProduct = await service.update(1, { name });
+      expect(updatedProduct).toEqual(productStub());
+      expect(productRepository.findOneBy).toBeCalledTimes(1);
+      expect(productRepository.update).toBeCalledTimes(1);
+      expect(productRepository.update).toBeCalledWith(1, { name });
+      expect(productRepository.findOneByOrFail).toBeCalledTimes(1);
+    });
+
+    it('should skip update when no fields provided', async () => {
+      jest.clearAllMocks();
+      const updatedProduct = await service.update(1, {});
+      expect(updatedProduct).toEqual(productStub());
+      expect(productRepository.findOneBy).toBeCalledTimes(1);
+      expect(productRepository.update).toBeCalledTimes(0);
+      expect(productRepository.findOneByOrFail).toBeCalledTimes(1);
+    });
+
+    it("should return an http error when product id doesn't exist on find", async () => {
+      jest.clearAllMocks();
       const id = 10;
+      const { name, price, description } = productStub();
       const spy = jest
         .spyOn(productRepository, 'findOneBy')
         .mockImplementationOnce(() => undefined);
-      await expect(service.update(id, productStub())).rejects.toThrowError(
+      await expect(service.update(id, { name, price, description })).rejects.toThrowError(
         HttpException,
       );
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy).toHaveBeenCalledWith({
-        product_id: id,
-      });
-      expect(productRepository.save).toHaveBeenCalledTimes(0);
+      expect(spy).toHaveBeenCalledWith({ product_id: id });
+      expect(productRepository.update).toHaveBeenCalledTimes(0);
+      expect(productRepository.findOneByOrFail).toHaveBeenCalledTimes(0);
+    });
+
+    it("should return an http error when product id doesn't exist on re-read", async () => {
+      jest.clearAllMocks();
+      const id = 1;
+      const { name } = productStub();
+      const spy = jest
+        .spyOn(productRepository, 'findOneByOrFail')
+        .mockRejectedValue(new Error('not found'));
+      await expect(service.update(id, { name })).rejects.toThrowError(HttpException);
+      await expect(service.update(id, { name })).rejects.toThrow(
+        `Product with id ${id} not found.`,
+      );
+      expect(spy).toHaveBeenCalledTimes(2);
     });
   });
 

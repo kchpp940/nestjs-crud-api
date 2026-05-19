@@ -12,14 +12,7 @@ async function bootstrap() {
   app.use(helmet());
 
   // Validation
-  app.useGlobalPipes(
-    new ValidationPipe({
-      disableErrorMessages: false,
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  app.useGlobalPipes(new ValidationPipe({ disableErrorMessages: false }));
 
   // OpenAPI Specification
   const config = new DocumentBuilder()

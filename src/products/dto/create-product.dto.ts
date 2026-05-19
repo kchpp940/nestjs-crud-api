@@ -8,7 +8,6 @@ import {
   MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { StrictNumber } from '../transformers/strict-number.transformer';
 
 export class CreateProductDto {
   @IsNotEmpty()
@@ -19,7 +18,6 @@ export class CreateProductDto {
   name: string;
 
   @IsNotEmpty()
-  @StrictNumber()
   @IsNumber()
   @Max(9999999999)
   @Min(0)
