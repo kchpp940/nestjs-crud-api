@@ -6,42 +6,38 @@ import {
   Delete,
   Param,
   ParseIntPipe,
-  Query,
   UsePipes,
   ValidationPipe,
   Patch,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   CreateProductDto,
   UpdateProductDto,
-  ProductResponseDto,
+  AdjustStockDto,
+  DeductStockDto,
+  SingleProductResponseDto,
 } from './dto/index';
+import { Product } from './product.entity';
 import { ProductsService } from './products.service';
 
-@ApiTags('products')
 @Controller('products')
 export class ProductsController {
   constructor(private productsService: ProductsService) {}
 
   @Get()
-  @ApiQuery({ name: 'category_id', required: false, type: 'integer' })
-  async GetAll(
-    @Query('category_id', ParseIntPipe) category_id?: number,
-  ): Promise<ProductResponseDto[]> {
-    return this.productsService.getAll(category_id);
+  async GetAll(): Promise<Product[]> {
+    return this.productsService.getAll();
   }
 
   @Get(':id')
-  async GetOne(
-    @Param('id', ParseIntPipe) id: number,
-  ): Promise<ProductResponseDto> {
+  async GetOne(@Param('id', ParseIntPipe) id: number): Promise<Product> {
     return this.productsService.getOneById(id);
   }
 
   @Post()
-  @UsePipes(ValidationPipe)
-  async create(@Body() product: CreateProductDto): Promise<ProductResponseDto> {
+  async create(@Body() product: CreateProductDto): Promise<Product> {
     return this.productsService.create(product);
   }
 
@@ -50,12 +46,32 @@ export class ProductsController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() product: UpdateProductDto,
-  ): Promise<ProductResponseDto> {
+  ): Promise<Product> {
     return this.productsService.update(id, product);
   }
 
   @Delete(':id')
-  async delete(@Param('id', ParseIntPipe) id: number): Promise<number> {
+  async delete(@Param('id') id: number): Promise<number> {
     return this.productsService.delete(id);
+  }
+
+  @Post(':id/add-stock')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(ValidationPipe)
+  async addStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() adjustStockDto: AdjustStockDto,
+  ): Promise<SingleProductResponseDto> {
+    return this.productsService.addStock(id, adjustStockDto.quantity);
+  }
+
+  @Post(':id/remove-stock')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(ValidationPipe)
+  async removeStock(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() deductStockDto: DeductStockDto,
+  ): Promise<SingleProductResponseDto> {
+    return this.productsService.removeStock(id, deductStockDto.quantity);
   }
 }

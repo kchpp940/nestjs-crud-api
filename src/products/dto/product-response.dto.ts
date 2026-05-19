@@ -1,28 +1,41 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { CategorySummaryDto } from '../../categories/dto/category-summary.dto';
+import { Product } from '../product.entity';
 
 export class ProductResponseDto {
-  @ApiProperty({ type: 'integer' })
   product_id: number;
-
-  @ApiProperty()
   name: string;
-
-  @ApiProperty({ type: 'number' })
   price: number;
-
-  @ApiProperty({ required: false })
-  description?: string;
-
-  @ApiProperty({ required: false, type: 'integer' })
-  category_id?: number;
-
-  @ApiProperty({ required: false, type: CategorySummaryDto })
-  category?: CategorySummaryDto;
-
-  @ApiProperty()
+  description: string;
+  stock: number;
   created_at: Date;
-
-  @ApiProperty()
   updated_at: Date;
+}
+
+export class SingleProductResponseDto {
+  data: ProductResponseDto;
+  meta: {
+    timestamp: Date;
+  };
+}
+
+export class ProductResponseBuilder {
+  static fromEntity(product: Product): ProductResponseDto {
+    return {
+      product_id: product.product_id,
+      name: product.name,
+      price: product.price,
+      description: product.description,
+      stock: product.stock,
+      created_at: product.created_at,
+      updated_at: product.updated_at,
+    };
+  }
+
+  static toSingleResponse(product: Product): SingleProductResponseDto {
+    return {
+      data: this.fromEntity(product),
+      meta: {
+        timestamp: new Date(),
+      },
+    };
+  }
 }

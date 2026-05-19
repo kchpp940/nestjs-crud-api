@@ -1,11 +1,4 @@
-import {
-  Column,
-  Entity,
-  ManyToOne,
-  JoinColumn,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
-import { Category } from '../categories/category.entity';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({ name: 'products' })
 export class Product {
@@ -29,16 +22,11 @@ export class Product {
   description: string;
 
   @Column({
-    nullable: true,
+    type: 'int',
+    nullable: false,
+    default: 0,
   })
-  category_id: number;
-
-  @ManyToOne(() => Category, (category) => category.products, {
-    nullable: true,
-    onDelete: 'SET NULL',
-  })
-  @JoinColumn({ name: 'category_id' })
-  category: Category;
+  stock: number;
 
   @Column({
     nullable: false,

@@ -4,35 +4,28 @@ import { Repository } from 'typeorm';
 import {
   CreateProductDto,
   UpdateProductDto,
-  ProductResponseDto,
+  SingleProductResponseDto,
+  ProductResponseBuilder,
 } from './dto/index';
-import { CategorySummaryDto } from '../categories/dto/category-summary.dto';
 import { Product } from './product.entity';
-import { CategoriesService } from '../categories/categories.service';
+import { StockService } from './stock.service';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product) private productRepository: Repository<Product>,
-    private categoriesService: CategoriesService,
+    private stockService: StockService,
   ) {}
 
-  async getAll(category_id?: number): Promise<ProductResponseDto[]> {
-    const where = category_id ? { category_id } : {};
-    const products = await this.productRepository.find({
-      where,
-      relations: ['category'],
-    });
-    return products.map((product) => this.toResponseDto(product));
+  async getAll(): Promise<Product[]> {
+    return await this.productRepository.find();
   }
 
-  async getOneById(id: number): Promise<ProductResponseDto> {
+  async getOneById(id: number): Promise<Product> {
     try {
-      const product = await this.productRepository.findOneOrFail({
+      return await this.productRepository.findOneOrFail({
         where: { product_id: id },
-        relations: ['category'],
       });
-      return this.toResponseDto(product);
     } catch (err) {
       console.log('Get one product by id error: ', err.message ?? err);
       throw new HttpException(
@@ -42,26 +35,12 @@ export class ProductsService {
     }
   }
 
-  async create(product: CreateProductDto): Promise<ProductResponseDto> {
-    if (product.category_id !== undefined) {
-      if (product.category_id === null) {
-        throw new HttpException(
-          'category_id must not be null',
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-      await this.categoriesService.validateExists(product.category_id);
-    }
-
+  async create(product: CreateProductDto): Promise<Product> {
     const createdProduct = this.productRepository.create(product);
-    const saved = await this.productRepository.save(createdProduct);
-    return this.getOneById(saved.product_id);
+    return await this.productRepository.save(createdProduct);
   }
 
-  async update(
-    id: number,
-    product: UpdateProductDto,
-  ): Promise<ProductResponseDto> {
+  async update(id: number, product: UpdateProductDto): Promise<Product> {
     let foundProduct = await this.productRepository.findOneBy({
       product_id: id,
     });
@@ -73,19 +52,8 @@ export class ProductsService {
       );
     }
 
-    if (product.category_id !== undefined) {
-      if (product.category_id === null) {
-        throw new HttpException(
-          'category_id must not be null',
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-      await this.categoriesService.validateExists(product.category_id);
-    }
-
     foundProduct = { ...foundProduct, ...product, updated_at: new Date() };
-    await this.productRepository.save(foundProduct);
-    return this.getOneById(id);
+    return await this.productRepository.save(foundProduct);
   }
 
   async delete(id: number): Promise<number> {
@@ -104,24 +72,19 @@ export class ProductsService {
     return foundProduct.product_id;
   }
 
-  private toResponseDto(product: Product): ProductResponseDto {
-    const dto: ProductResponseDto = {
-      product_id: product.product_id,
-      name: product.name,
-      price: product.price,
-      description: product.description,
-      category_id: product.category_id,
-      created_at: product.created_at,
-      updated_at: product.updated_at,
-    };
+  async addStock(
+    id: number,
+    quantity: number,
+  ): Promise<SingleProductResponseDto> {
+    const product = await this.stockService.increaseStock(id, quantity);
+    return ProductResponseBuilder.toSingleResponse(product);
+  }
 
-    if (product.category) {
-      dto.category = {
-        category_id: product.category.category_id,
-        name: product.category.name,
-      } as CategorySummaryDto;
-    }
-
-    return dto;
+  async removeStock(
+    id: number,
+    quantity: number,
+  ): Promise<SingleProductResponseDto> {
+    const product = await this.stockService.decreaseStock(id, quantity);
+    return ProductResponseBuilder.toSingleResponse(product);
   }
 }

@@ -4,14 +4,19 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Product } from '../product.entity';
 import { ProductsService } from '../products.service';
-import { CategoriesService } from '../../categories/categories.service';
+import { StockService } from '../stock.service';
 import { mockProductsRepository } from './mockProductsRepository';
 import { productsStub, productStub } from './product.stub';
 
 describe('ProductsService', () => {
   let service: ProductsService;
   let productRepository: Repository<Product>;
-  let categoriesService: CategoriesService;
+  let stockService: StockService;
+
+  const mockStockService = {
+    increaseStock: jest.fn().mockResolvedValue(productStub()),
+    decreaseStock: jest.fn().mockResolvedValue(productStub()),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -22,17 +27,15 @@ describe('ProductsService', () => {
           useValue: mockProductsRepository,
         },
         {
-          provide: CategoriesService,
-          useValue: {
-            validateExists: jest.fn().mockResolvedValue(undefined),
-          },
+          provide: StockService,
+          useValue: mockStockService,
         },
       ],
     }).compile();
 
     service = module.get<ProductsService>(ProductsService);
     productRepository = module.get(getRepositoryToken(Product));
-    categoriesService = module.get<CategoriesService>(CategoriesService);
+    stockService = module.get<StockService>(StockService);
   });
 
   afterEach(() => {
@@ -44,34 +47,17 @@ describe('ProductsService', () => {
   });
 
   describe('getAll', () => {
-    it('should return an array of product response DTOs', async () => {
-      const result = await service.getAll();
-      expect(result).toHaveLength(productsStub().length);
-      expect(productRepository.find).toBeCalledWith({
-        where: {},
-        relations: ['category'],
-      });
-    });
-
-    it('should return products filtered by category_id', async () => {
-      const category_id = 1;
-      const result = await service.getAll(category_id);
-      expect(result).toHaveLength(productsStub().length);
-      expect(productRepository.find).toBeCalledWith({
-        where: { category_id },
-        relations: ['category'],
-      });
+    it('should return an array of products', async () => {
+      const cats = await service.getAll();
+      expect(cats).toEqual(productsStub());
     });
   });
 
   describe('getOneById', () => {
-    it('should get a single product response DTO', async () => {
-      const result = await service.getOneById(1);
-      expect(result.product_id).toEqual(productStub().product_id);
-      expect(result.category_id).toEqual(productStub().category_id);
+    it('should get a single product', () => {
+      expect(service.getOneById(1)).resolves.toEqual(productStub());
       expect(productRepository.findOneOrFail).toBeCalledWith({
         where: { product_id: 1 },
-        relations: ['category'],
       });
     });
 
@@ -89,118 +75,32 @@ describe('ProductsService', () => {
       expect(spy).toBeCalledTimes(1);
       expect(spy).toBeCalledWith({
         where: { product_id: id },
-        relations: ['category'],
       });
     });
   });
 
   describe('create', () => {
-    it('should successfully create a product', async () => {
-      const {
-        category: _category,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        ...createDto
-      } = productStub();
-      const result = await service.create(createDto);
-      expect(result.product_id).toEqual(productStub().product_id);
+    it('should successfully create a product', () => {
+      expect(service.create(productStub())).resolves.toEqual(productStub());
       expect(productRepository.create).toBeCalledTimes(1);
+      expect(productRepository.create).toBeCalledWith(productStub());
       expect(productRepository.save).toBeCalledTimes(1);
-    });
-
-    it('should call validateExists when category_id is provided', async () => {
-      const {
-        category: _category,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        ...createDto
-      } = productStub();
-      await service.create(createDto);
-      expect(categoriesService.validateExists).toBeCalledWith(
-        productStub().category_id,
-      );
-    });
-
-    it('should throw error when category does not exist', async () => {
-      jest
-        .spyOn(categoriesService, 'validateExists')
-        .mockRejectedValueOnce(
-          new HttpException(
-            'Category with id 999 not found.',
-            HttpStatus.NOT_FOUND,
-          ),
-        );
-      const {
-        category: _category,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        ...createDto
-      } = productStub();
-      await expect(
-        service.create({ ...createDto, category_id: 999 }),
-      ).rejects.toThrowError(HttpException);
-      expect(categoriesService.validateExists).toBeCalledWith(999);
-      expect(productRepository.create).not.toBeCalled();
-    });
-
-    it('should throw 400 when category_id is null', async () => {
-      const {
-        category: _category,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        ...createDto
-      } = productStub();
-      await expect(
-        service.create({
-          ...createDto,
-          category_id: null as unknown as number,
-        }),
-      ).rejects.toThrowError(HttpException);
-      await expect(
-        service.create({
-          ...createDto,
-          category_id: null as unknown as number,
-        }),
-      ).rejects.toThrow('category_id must not be null');
-      expect(productRepository.create).not.toBeCalled();
     });
   });
 
   describe('update', () => {
     it('should update a product', async () => {
-      const {
-        category: _category,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        ...updateDto
-      } = productStub();
-      const result = await service.update(1, updateDto);
-      expect(result.product_id).toEqual(1);
+      const updatedProduct = await service.update(1, productStub());
+      expect(updatedProduct).toEqual({
+        ...productStub(),
+        updated_at: updatedProduct.updated_at,
+      });
       expect(productRepository.findOneBy).toBeCalledTimes(1);
-      expect(productRepository.findOneBy).toBeCalledWith({ product_id: 1 });
+      expect(productRepository.findOneBy).toBeCalledWith({
+        product_id: 1,
+      });
       expect(productRepository.save).toBeCalledTimes(1);
-    });
-
-    it('should throw error when updating with non-existent category', async () => {
-      jest
-        .spyOn(categoriesService, 'validateExists')
-        .mockRejectedValueOnce(
-          new HttpException(
-            'Category with id 999 not found.',
-            HttpStatus.NOT_FOUND,
-          ),
-        );
-      const {
-        category: _category,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        ...updateDto
-      } = productStub();
-      await expect(
-        service.update(1, { ...updateDto, category_id: 999 }),
-      ).rejects.toThrowError(HttpException);
-      expect(categoriesService.validateExists).toBeCalledWith(999);
-      expect(productRepository.save).not.toBeCalled();
+      expect(productRepository.save).toBeCalledWith(updatedProduct);
     });
 
     it("should return an http error when product id doesn't exist", async () => {
@@ -208,17 +108,13 @@ describe('ProductsService', () => {
       const spy = jest
         .spyOn(productRepository, 'findOneBy')
         .mockImplementationOnce(() => undefined);
-      const {
-        category: _category,
-        created_at: _created_at,
-        updated_at: _updated_at,
-        ...updateDto
-      } = productStub();
-      await expect(service.update(id, updateDto)).rejects.toThrowError(
+      await expect(service.update(id, productStub())).rejects.toThrowError(
         HttpException,
       );
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy).toHaveBeenCalledWith({ product_id: id });
+      expect(spy).toHaveBeenCalledWith({
+        product_id: id,
+      });
       expect(productRepository.save).toHaveBeenCalledTimes(0);
     });
   });
@@ -228,7 +124,9 @@ describe('ProductsService', () => {
       const deletedId = await service.delete(1);
       expect(deletedId).toEqual(1);
       expect(productRepository.findOneBy).toBeCalledTimes(1);
-      expect(productRepository.findOneBy).toBeCalledWith({ product_id: 1 });
+      expect(productRepository.findOneBy).toBeCalledWith({
+        product_id: 1,
+      });
       expect(productRepository.delete).toBeCalledTimes(1);
     });
 
@@ -239,8 +137,30 @@ describe('ProductsService', () => {
         .mockImplementationOnce(() => undefined);
       await expect(service.delete(id)).rejects.toThrowError(HttpException);
       expect(spy).toBeCalledTimes(1);
-      expect(spy).toBeCalledWith({ product_id: id });
+      expect(spy).toBeCalledWith({
+        product_id: id,
+      });
       expect(productRepository.delete).toBeCalledTimes(0);
+    });
+  });
+
+  describe('addStock', () => {
+    it('should add stock to a product in response format', async () => {
+      const result = await service.addStock(1, 10);
+      expect(result.data.product_id).toEqual(productStub().product_id);
+      expect(result.meta.timestamp).toBeDefined();
+      expect(stockService.increaseStock).toBeCalledTimes(1);
+      expect(stockService.increaseStock).toBeCalledWith(1, 10);
+    });
+  });
+
+  describe('removeStock', () => {
+    it('should remove stock from a product in response format', async () => {
+      const result = await service.removeStock(1, 5);
+      expect(result.data.product_id).toEqual(productStub().product_id);
+      expect(result.meta.timestamp).toBeDefined();
+      expect(stockService.decreaseStock).toBeCalledTimes(1);
+      expect(stockService.decreaseStock).toBeCalledWith(1, 5);
     });
   });
 });

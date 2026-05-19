@@ -1,5 +1,4 @@
 import {
-  IsInt,
   IsNotEmpty,
   IsNumber,
   IsString,
@@ -7,8 +6,6 @@ import {
   Max,
   Min,
   MinLength,
-  NotEquals,
-  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -31,10 +28,8 @@ export class CreateProductDto {
   @ApiProperty()
   description: string;
 
-  @ValidateIf((_, value) => value !== undefined)
-  @NotEquals(null, { message: 'category_id must not be null' })
-  @IsInt({ message: 'category_id must be an integer' })
-  @Min(1, { message: 'category_id must be a positive integer' })
-  @ApiProperty({ required: false, nullable: false, type: 'integer' })
-  category_id?: number;
+  @IsNumber()
+  @Min(0)
+  @ApiProperty()
+  stock: number;
 }
