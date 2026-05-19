@@ -1,29 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CategoryResponseDto } from './category-response.dto';
+import { ApiAmountResponseProperty } from '../../common/amount';
 
 export class ProductResponseDto {
-  @ApiProperty({ description: '商品ID' })
+  @ApiProperty({ example: 1, description: '商品 ID' })
   product_id: number;
 
-  @ApiProperty({ description: '商品名称' })
+  @ApiProperty({ example: 'Red Pen', description: '商品名称' })
   name: string;
 
-  @ApiProperty({ description: '商品价格' })
-  price: number;
+  @ApiAmountResponseProperty({ description: '商品价格' })
+  price: string;
 
-  @ApiProperty({ description: '商品描述', required: false })
-  description?: string;
-
-  @ApiProperty({ description: '分类ID', required: false, nullable: true })
-  category_id: number | null;
-
-  @ApiProperty({
-    type: () => CategoryResponseDto,
-    description: '所属分类信息',
-    required: false,
-    nullable: true,
-  })
-  category: CategoryResponseDto | null;
+  @ApiProperty({ example: 'lorem ipsum dolor sit amet', description: '商品描述' })
+  description: string;
 
   @ApiProperty({ description: '创建时间' })
   created_at: Date;
