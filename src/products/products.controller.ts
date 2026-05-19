@@ -10,35 +10,21 @@ import {
   ValidationPipe,
   Patch,
   Query,
-  HttpStatus,
 } from '@nestjs/common';
 import {
+  ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiTags,
+  ApiParam,
+  ApiBody,
   ApiQuery,
-  ApiOkResponse,
 } from '@nestjs/swagger';
-import {
-  PaginatedResponse,
-  SingleResponse,
-} from '../common/dto/pagination.dto';
-import {
-  createPaginatedResponseDto,
-  createSingleResponseDto,
-} from '../common/dto/api-response.dto';
 import {
   CreateProductDto,
   UpdateProductDto,
   ProductResponseDto,
-  ProductQueryDto,
-  SortField,
-  SortOrder,
 } from './dto/index';
 import { ProductsService } from './products.service';
-
-const PaginatedProductResponse = createPaginatedResponseDto(ProductResponseDto);
-const SingleProductResponse = createSingleResponseDto(ProductResponseDto);
 
 @ApiTags('products')
 @Controller('products')
@@ -47,113 +33,92 @@ export class ProductsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Get all products with pagination, search, filter and sorting',
+    summary: '获取所有商品',
+    description:
+      '获取商品列表，支持按分类ID筛选。若传入的分类ID不存在，返回404。',
   })
   @ApiQuery({
-    name: 'page',
+    name: 'category_id',
+    description: '分类ID（可选），按分类筛选商品',
     required: false,
-    type: Number,
-    description: 'Page number (default: 1)',
+    type: 'number',
   })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    type: Number,
-    description: 'Items per page (default: 10)',
+  @ApiResponse({
+    status: 200,
+    description: '成功返回商品列表，包含分类信息',
+    type: [ProductResponseDto],
   })
-  @ApiQuery({
-    name: 'search',
-    required: false,
-    type: String,
-    description: 'Search by name or description',
-  })
-  @ApiQuery({
-    name: 'minPrice',
-    required: false,
-    type: Number,
-    description: 'Minimum price',
-  })
-  @ApiQuery({
-    name: 'maxPrice',
-    required: false,
-    type: Number,
-    description: 'Maximum price',
-  })
-  @ApiQuery({
-    name: 'sortBy',
-    required: false,
-    enum: SortField,
-    description: 'Field to sort by',
-  })
-  @ApiQuery({
-    name: 'sortOrder',
-    required: false,
-    enum: SortOrder,
-    description: 'Sort order',
-  })
-  @ApiOkResponse({
-    description: 'Paginated list of products',
-    type: PaginatedProductResponse,
-  })
-  async findAll(
-    @Query() queryDto: ProductQueryDto,
-  ): Promise<PaginatedResponse<ProductResponseDto>> {
-    return this.productsService.findAll(queryDto);
+  @ApiResponse({ status: 404, description: '分类不存在' })
+  async GetAll(
+    @Query('category_id') categoryId?: string,
+  ): Promise<ProductResponseDto[]> {
+    const parsedCategoryId = categoryId ? parseInt(categoryId, 10) : undefined;
+    return this.productsService.getAll(parsedCategoryId);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get a single product by id' })
-  @ApiOkResponse({ description: 'Product found', type: SingleProductResponse })
-  @ApiResponse({
-    status: HttpStatus.NOT_FOUND,
-    description: 'Product not found',
+  @ApiOperation({
+    summary: '根据ID获取商品',
+    description: '根据ID获取单个商品信息，包含所属分类详情',
   })
-  async findOne(
+  @ApiParam({ name: 'id', description: '商品ID', type: 'number' })
+  @ApiResponse({
+    status: 200,
+    description: '成功返回商品信息，包含分类信息',
+    type: ProductResponseDto,
+  })
+  @ApiResponse({ status: 404, description: '商品不存在' })
+  async GetOne(
     @Param('id', ParseIntPipe) id: number,
-  ): Promise<SingleResponse<ProductResponseDto>> {
-    return this.productsService.findOne(id);
+  ): Promise<ProductResponseDto> {
+    return this.productsService.getOneById(id);
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create a new product' })
-  @ApiResponse({
-    status: HttpStatus.CREATED,
-    description: 'Product created',
-    type: SingleProductResponse,
+  @ApiOperation({
+    summary: '创建商品',
+    description:
+      '创建一个新的商品，可以绑定已存在的分类。若传入的分类ID不存在，返回404。',
   })
-  @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Invalid input' })
-  async create(
-    @Body() createDto: CreateProductDto,
-  ): Promise<SingleResponse<ProductResponseDto>> {
-    return this.productsService.create(createDto);
+  @ApiBody({ type: CreateProductDto })
+  @ApiResponse({
+    status: 201,
+    description: '成功创建商品，返回包含分类信息的完整商品数据',
+    type: ProductResponseDto,
+  })
+  @ApiResponse({ status: 404, description: '分类不存在' })
+  async create(@Body() product: CreateProductDto): Promise<ProductResponseDto> {
+    return this.productsService.create(product);
   }
 
   @Patch(':id')
   @UsePipes(ValidationPipe)
-  @ApiOperation({ summary: 'Update a product by id' })
-  @ApiOkResponse({
-    description: 'Product updated',
-    type: SingleProductResponse,
+  @ApiOperation({
+    summary: '更新商品',
+    description:
+      '根据ID更新商品信息。category_id 传值则绑定分类，不传则不修改。',
   })
+  @ApiParam({ name: 'id', description: '商品ID', type: 'number' })
+  @ApiBody({ type: UpdateProductDto })
   @ApiResponse({
-    status: HttpStatus.NOT_FOUND,
-    description: 'Product not found',
+    status: 200,
+    description: '成功更新商品，返回包含分类信息的完整商品数据',
+    type: ProductResponseDto,
   })
+  @ApiResponse({ status: 404, description: '商品或分类不存在' })
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() updateDto: UpdateProductDto,
-  ): Promise<SingleResponse<ProductResponseDto>> {
-    return this.productsService.update(id, updateDto);
+    @Body() product: UpdateProductDto,
+  ): Promise<ProductResponseDto> {
+    return this.productsService.update(id, product);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a product by id' })
-  @ApiResponse({ status: HttpStatus.OK, description: 'Product deleted' })
-  @ApiResponse({
-    status: HttpStatus.NOT_FOUND,
-    description: 'Product not found',
-  })
-  async delete(@Param('id') id: number): Promise<number> {
+  @ApiOperation({ summary: '删除商品', description: '根据ID删除商品' })
+  @ApiParam({ name: 'id', description: '商品ID', type: 'number' })
+  @ApiResponse({ status: 200, description: '成功删除商品', type: 'number' })
+  @ApiResponse({ status: 404, description: '商品不存在' })
+  async delete(@Param('id', ParseIntPipe) id: number): Promise<number> {
     return this.productsService.delete(id);
   }
 }

@@ -1,93 +1,87 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Brackets } from 'typeorm';
-import {
-  PaginatedResponse,
-  SingleResponse,
-} from '../common/dto/pagination.dto';
-import { formatAmount } from '../common/utils/amount.util';
+import { Repository } from 'typeorm';
 import {
   CreateProductDto,
   UpdateProductDto,
   ProductResponseDto,
-  ProductQueryDto,
+  CategoryResponseDto,
 } from './dto/index';
 import { Product } from './product.entity';
+import { Category } from './category.entity';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product) private productRepository: Repository<Product>,
+    @InjectRepository(Category)
+    private categoryRepository: Repository<Category>,
   ) {}
 
-  private toResponseDto(product: Product): ProductResponseDto {
+  private async validateCategoryExists(categoryId: number): Promise<Category> {
+    const category = await this.categoryRepository.findOneBy({
+      category_id: categoryId,
+    });
+    if (!category) {
+      throw new HttpException(
+        `Category with id ${categoryId} not found.`,
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    return category;
+  }
+
+  private toCategoryResponse(
+    category: Category | null,
+  ): CategoryResponseDto | null {
+    if (!category) return null;
+    return {
+      category_id: category.category_id,
+      name: category.name,
+      description: category.description,
+      created_at: category.created_at,
+      updated_at: category.updated_at,
+    };
+  }
+
+  private toProductResponse(product: Product): ProductResponseDto {
     return {
       product_id: product.product_id,
       name: product.name,
-      price: formatAmount(String(product.price)),
+      price: product.price,
       description: product.description,
+      category_id: product.category_id ?? null,
+      category: this.toCategoryResponse(product.category ?? null),
       created_at: product.created_at,
       updated_at: product.updated_at,
     };
   }
 
-  async findAll(
-    queryDto: ProductQueryDto,
-  ): Promise<PaginatedResponse<ProductResponseDto>> {
-    const { page, limit, search, minPrice, maxPrice, sortBy, sortOrder } =
-      queryDto;
-    const skip = (page - 1) * limit;
-
-    const queryBuilder = this.productRepository.createQueryBuilder('product');
-
-    if (search) {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where('product.name LIKE :search', {
-            search: `%${search}%`,
-          }).orWhere('product.description LIKE :search', {
-            search: `%${search}%`,
-          });
-        }),
-      );
-    }
-
-    if (minPrice !== undefined) {
-      queryBuilder.andWhere('product.price >= :minPrice', { minPrice });
-    }
-
-    if (maxPrice !== undefined) {
-      queryBuilder.andWhere('product.price <= :maxPrice', { maxPrice });
-    }
-
-    queryBuilder.orderBy(`product.${sortBy}`, sortOrder);
-
-    queryBuilder.skip(skip).take(limit);
-
-    const [products, total] = await queryBuilder.getManyAndCount();
-
-    const totalPages = Math.ceil(total / limit);
-    const data = products.map((p) => this.toResponseDto(p));
-
-    return {
-      data,
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages,
-        hasNext: page < totalPages,
-        hasPrev: page > 1,
-      },
-    };
+  private async getProductWithRelations(id: number): Promise<Product> {
+    return await this.productRepository.findOneOrFail({
+      where: { product_id: id },
+      relations: ['category'],
+    });
   }
 
-  async findOne(id: number): Promise<SingleResponse<ProductResponseDto>> {
-    let product: Product;
+  async getAll(categoryId?: number): Promise<ProductResponseDto[]> {
+    const findOptions: any = {
+      relations: ['category'],
+    };
+
+    if (categoryId !== undefined) {
+      await this.validateCategoryExists(categoryId);
+      findOptions.where = { category_id: categoryId };
+    }
+
+    const products = await this.productRepository.find(findOptions);
+    return products.map((p) => this.toProductResponse(p));
+  }
+
+  async getOneById(id: number): Promise<ProductResponseDto> {
     try {
-      product = await this.productRepository.findOneOrFail({
-        where: { product_id: id },
-      });
+      const product = await this.getProductWithRelations(id);
+      return this.toProductResponse(product);
     } catch (err) {
       console.log('Get one product by id error: ', err.message ?? err);
       throw new HttpException(
@@ -95,62 +89,70 @@ export class ProductsService {
         HttpStatus.NOT_FOUND,
       );
     }
-
-    return {
-      data: this.toResponseDto(product),
-      meta: {
-        id: product.product_id,
-        createdAt: product.created_at,
-        updatedAt: product.updated_at,
-      },
-    };
   }
 
-  async create(
-    createDto: CreateProductDto,
-  ): Promise<SingleResponse<ProductResponseDto>> {
-    const product = this.productRepository.create(createDto);
-    const savedProduct = await this.productRepository.save(product);
-    return {
-      data: this.toResponseDto(savedProduct),
-      meta: {
-        id: savedProduct.product_id,
-        createdAt: savedProduct.created_at,
-        updatedAt: savedProduct.updated_at,
-      },
-    };
+  async create(product: CreateProductDto): Promise<ProductResponseDto> {
+    if (product.category_id) {
+      await this.validateCategoryExists(product.category_id);
+    }
+
+    const createdProduct = this.productRepository.create(product);
+    const saved = await this.productRepository.save(createdProduct);
+    const productWithRelations = await this.getProductWithRelations(
+      saved.product_id,
+    );
+    return this.toProductResponse(productWithRelations);
   }
 
   async update(
     id: number,
-    updateDto: UpdateProductDto,
-  ): Promise<SingleResponse<ProductResponseDto>> {
-    let product = await this.productRepository.findOneBy({ product_id: id });
+    product: UpdateProductDto,
+  ): Promise<ProductResponseDto> {
+    const foundProduct = await this.productRepository.findOneBy({
+      product_id: id,
+    });
 
-    if (!product) {
+    if (!foundProduct) {
       throw new HttpException(
         `Product with id ${id} not found.`,
         HttpStatus.NOT_FOUND,
       );
     }
 
-    product = { ...product, ...updateDto, updated_at: new Date() };
-    const updatedProduct = await this.productRepository.save(product);
+    const updateData: any = {};
 
-    return {
-      data: this.toResponseDto(updatedProduct),
-      meta: {
-        id: updatedProduct.product_id,
-        updatedAt: updatedProduct.updated_at,
-        createdAt: updatedProduct.created_at,
-      },
+    Object.keys(product).forEach((key) => {
+      const value = product[key as keyof UpdateProductDto];
+      if (value !== undefined) {
+        updateData[key] = value;
+      }
+    });
+
+    if (Object.keys(updateData).length === 0) {
+      const productWithRelations = await this.getProductWithRelations(id);
+      return this.toProductResponse(productWithRelations);
+    }
+
+    if (product.category_id !== undefined) {
+      await this.validateCategoryExists(product.category_id);
+    }
+
+    const updatedProduct = {
+      ...foundProduct,
+      ...updateData,
     };
+    await this.productRepository.save(updatedProduct);
+
+    const productWithRelations = await this.getProductWithRelations(id);
+    return this.toProductResponse(productWithRelations);
   }
 
   async delete(id: number): Promise<number> {
-    const product = await this.productRepository.findOneBy({ product_id: id });
+    const foundProduct = await this.productRepository.findOneBy({
+      product_id: id,
+    });
 
-    if (!product) {
+    if (!foundProduct) {
       throw new HttpException(
         `Product with id ${id} not found.`,
         HttpStatus.NOT_FOUND,
@@ -158,6 +160,6 @@ export class ProductsService {
     }
 
     await this.productRepository.delete(id);
-    return product.product_id;
+    return foundProduct.product_id;
   }
 }
