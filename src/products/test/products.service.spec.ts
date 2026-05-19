@@ -5,7 +5,7 @@ import { Repository } from 'typeorm';
 import { Product } from '../product.entity';
 import { ProductsService } from '../products.service';
 import { mockProductsRepository } from './mockProductsRepository';
-import { productsResponseStub, productResponseStub } from './product.stub';
+import { productsStub, productStub } from './product.stub';
 
 describe('ProductsService', () => {
   let service: ProductsService;
@@ -35,19 +35,22 @@ describe('ProductsService', () => {
   });
 
   describe('getAll', () => {
-    it('should return an array of products with formatted price strings', async () => {
-      const result = await service.getAll();
-      expect(result).toEqual(productsResponseStub());
-      result.forEach((p) => {
-        expect(typeof p.price).toBe('string');
-        expect(p.price).toMatch(/^\d+\.\d{2}$/);
-      });
+    it('should return paginated products with data and meta', async () => {
+      const query = { page: 1, limit: 10, sortBy: 'created_at' as const, order: 'DESC' as const };
+      const result = await service.getAll(query);
+      expect(result.data).toEqual(productsStub());
+      expect(result.meta.page).toBe(1);
+      expect(result.meta.limit).toBe(10);
+      expect(result.meta.total).toBe(productsStub().length);
+      expect(result.meta.totalPages).toBe(1);
+      expect(result.meta.hasNext).toBe(false);
+      expect(result.meta.hasPrev).toBe(false);
     });
   });
 
   describe('getOneById', () => {
-    it('should get a single product with formatted price string', () => {
-      expect(service.getOneById(1)).resolves.toEqual(productResponseStub());
+    it('should get a single product', () => {
+      expect(service.getOneById(1)).resolves.toEqual(productStub());
       expect(productRepository.findOneOrFail).toBeCalledWith({
         where: { product_id: 1 },
       });
@@ -72,60 +75,35 @@ describe('ProductsService', () => {
   });
 
   describe('create', () => {
-    it('should successfully create a product and return formatted price string', async () => {
-      const createDto = {
-        name: 'Red Pen',
-        price: 2.23,
-        description: 'lorem ipsum dolor sit amet',
-      };
-      const result = await service.create(createDto);
-      expect(result).toEqual(productResponseStub());
-      expect(typeof result.price).toBe('string');
-      expect(result.price).toBe('2.23');
+    it('should successfully create a product', () => {
+      expect(service.create(productStub())).resolves.toEqual(productStub());
       expect(productRepository.create).toBeCalledTimes(1);
-      expect(productRepository.create).toBeCalledWith(
-        expect.objectContaining({
-          name: 'Red Pen',
-          price: '2.23',
-          description: 'lorem ipsum dolor sit amet',
-        }),
-      );
+      expect(productRepository.create).toBeCalledWith(productStub());
       expect(productRepository.save).toBeCalledTimes(1);
     });
   });
 
   describe('update', () => {
-    it('should update a product and return formatted price string', async () => {
-      const updateDto = {
-        name: 'Red Pen',
-        price: 2.23,
-        description: 'lorem ipsum dolor sit amet',
-      };
-      const updatedProduct = await service.update(1, updateDto);
+    it('should update a product', async () => {
+      const updatedProduct = await service.update(1, productStub());
       expect(updatedProduct).toEqual({
-        ...productResponseStub(),
+        ...productStub(),
         updated_at: updatedProduct.updated_at,
       });
-      expect(typeof updatedProduct.price).toBe('string');
-      expect(updatedProduct.price).toMatch(/^\d+\.\d{2}$/);
       expect(productRepository.findOneBy).toBeCalledTimes(1);
       expect(productRepository.findOneBy).toBeCalledWith({
         product_id: 1,
       });
       expect(productRepository.save).toBeCalledTimes(1);
+      expect(productRepository.save).toBeCalledWith(updatedProduct);
     });
 
     it("should return an http error when product id doesn't exist", async () => {
       const id = 10;
-      const updateDto = {
-        name: 'Red Pen',
-        price: 2.23,
-        description: 'lorem ipsum dolor sit amet',
-      };
       const spy = jest
         .spyOn(productRepository, 'findOneBy')
         .mockImplementationOnce(() => undefined);
-      await expect(service.update(id, updateDto)).rejects.toThrowError(
+      await expect(service.update(id, productStub())).rejects.toThrowError(
         HttpException,
       );
       expect(spy).toHaveBeenCalledTimes(1);

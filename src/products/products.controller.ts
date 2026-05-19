@@ -9,82 +9,78 @@ import {
   UsePipes,
   ValidationPipe,
   Patch,
-  HttpCode,
-  HttpStatus,
+  Query,
 } from '@nestjs/common';
+import {
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiExtraModels,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import {
   CreateProductDto,
   UpdateProductDto,
-  ProductResponseDto,
+  GetProductsQueryDto,
+  PaginatedResponseDto,
+  PaginationMetaDto,
 } from './dto/index';
+import { Product } from './product.entity';
 import { ProductsService } from './products.service';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
-@ApiTags('products')
 @Controller('products')
+@ApiExtraModels(PaginatedResponseDto, PaginationMetaDto)
 export class ProductsController {
   constructor(private productsService: ProductsService) {}
 
   @Get()
-  @ApiOperation({ summary: '获取所有商品' })
+  @ApiOperation({ summary: 'Get products with pagination, search, filter and sort' })
+  @ApiQuery({ type: GetProductsQueryDto })
   @ApiResponse({
     status: 200,
-    description: '商品列表',
-    type: [ProductResponseDto],
+    description: 'Paginated list of products',
+    schema: {
+      allOf: [
+        { $ref: getSchemaPath(PaginatedResponseDto) },
+        {
+          properties: {
+            data: {
+              type: 'array',
+              items: { $ref: getSchemaPath(Product) },
+            },
+            meta: { $ref: getSchemaPath(PaginationMetaDto) },
+          },
+        },
+      ],
+    },
   })
-  async GetAll(): Promise<ProductResponseDto[]> {
-    return this.productsService.getAll();
+  async GetAll(
+    @Query() query: GetProductsQueryDto,
+  ): Promise<PaginatedResponseDto<Product>> {
+    return this.productsService.getAll(query);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: '根据ID获取商品' })
-  @ApiResponse({
-    status: 200,
-    description: '商品详情',
-    type: ProductResponseDto,
-  })
-  @ApiResponse({ status: 404, description: '商品不存在' })
-  async GetOne(
-    @Param('id', ParseIntPipe) id: number,
-  ): Promise<ProductResponseDto> {
+  async GetOne(@Param('id', ParseIntPipe) id: number): Promise<Product> {
     return this.productsService.getOneById(id);
   }
 
   @Post()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: '创建商品' })
-  @ApiResponse({
-    status: 201,
-    description: '商品创建成功',
-    type: ProductResponseDto,
-  })
-  @ApiResponse({ status: 400, description: '请求参数错误' })
-  async create(@Body() product: CreateProductDto): Promise<ProductResponseDto> {
+  async create(@Body() product: CreateProductDto): Promise<Product> {
     return this.productsService.create(product);
   }
 
   @Patch(':id')
   @UsePipes(ValidationPipe)
-  @ApiOperation({ summary: '更新商品' })
-  @ApiResponse({
-    status: 200,
-    description: '商品更新成功',
-    type: ProductResponseDto,
-  })
-  @ApiResponse({ status: 404, description: '商品不存在' })
-  @ApiResponse({ status: 400, description: '请求参数错误' })
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() product: UpdateProductDto,
-  ): Promise<ProductResponseDto> {
+  ): Promise<Product> {
     return this.productsService.update(id, product);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: '删除商品' })
-  @ApiResponse({ status: 200, description: '商品删除成功' })
-  @ApiResponse({ status: 404, description: '商品不存在' })
-  async delete(@Param('id', ParseIntPipe) id: number): Promise<number> {
+  async delete(@Param('id') id: number): Promise<number> {
     return this.productsService.delete(id);
   }
 }
