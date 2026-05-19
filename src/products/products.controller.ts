@@ -9,16 +9,8 @@ import {
   UsePipes,
   ValidationPipe,
   Patch,
-  HttpCode,
-  HttpStatus,
 } from '@nestjs/common';
-import {
-  CreateProductDto,
-  UpdateProductDto,
-  AdjustStockDto,
-  DeductStockDto,
-  SingleProductResponseDto,
-} from './dto/index';
+import { CreateProductDto, UpdateProductDto } from './dto/index';
 import { Product } from './product.entity';
 import { ProductsService } from './products.service';
 
@@ -53,25 +45,5 @@ export class ProductsController {
   @Delete(':id')
   async delete(@Param('id') id: number): Promise<number> {
     return this.productsService.delete(id);
-  }
-
-  @Post(':id/add-stock')
-  @HttpCode(HttpStatus.OK)
-  @UsePipes(ValidationPipe)
-  async addStock(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() adjustStockDto: AdjustStockDto,
-  ): Promise<SingleProductResponseDto> {
-    return this.productsService.addStock(id, adjustStockDto.quantity);
-  }
-
-  @Post(':id/remove-stock')
-  @HttpCode(HttpStatus.OK)
-  @UsePipes(ValidationPipe)
-  async removeStock(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() deductStockDto: DeductStockDto,
-  ): Promise<SingleProductResponseDto> {
-    return this.productsService.removeStock(id, deductStockDto.quantity);
   }
 }

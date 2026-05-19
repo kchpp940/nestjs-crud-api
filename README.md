@@ -1,166 +1,227 @@
 ## Table of contents
 
 - [Description](#Description)
-- [Explanation](#Explanation)
-- [Installation](#Installation)
-  - [Configuration](#1-Configuration)
-  - [Database](#2-Database)
-  - [Nest.js API](#3-Nest.js-API)
-  - [OpenAPI Specification](#4-OpenAPI-Specification)
-  - [Unit Testing](#5-Unit-Testing)
+- [Technology Stack](#Technology-Stack)
+- [Quick Start](#Quick-Start)
+  - [Prerequisites](#Prerequisites)
+  - [1. Configure Environment Variables](#1-Configure-Environment-Variables)
+  - [2. Start Database (Docker)](#2-Start-Database-Docker)
+  - [3. Start Nest.js API](#3-Start-Nestjs-API)
+- [Environment Variables Reference](#Environment-Variables-Reference)
+- [Database Schema](#Database-Schema)
+- [API Endpoints](#API-Endpoints)
+- [OpenAPI Specification](#OpenAPI-Specification)
+- [Adminer (Database GUI)](#Adminer-Database-GUI)
+- [Unit Testing](#Unit-Testing)
+- [Troubleshooting](#Troubleshooting)
 
 ## Description
 
-A [Nest.js](https://github.com/nestjs/nest) REST API demo project that is linked to a docker MySQL database. The API performs CRUD operations on a table named "products" in the database.
+A [Nest.js](https://github.com/nestjs/nest) REST API demo project that is linked to a Docker MySQL database. The API performs CRUD operations on a table named "products" in the database.
 
-## Explanation
+## Technology Stack
 
-As requested in the challenge's pdf, this section contains an explanation of why the tools used in this project were picked.
+- **Nest.js** - Node.js framework with TypeScript
+- **MySQL 8.0** - Relational database
+- **TypeORM** - ORM library for TypeScript
+- **Docker** - Containerization for database
+- **class-validator** - Request validation
+- **Jest** - Testing framework
 
-- **Nest.js as the Node.js Framework** <br/>
-  By taking a look at the requirements, Nest.js was the framework that comes with most of the required features. It is a Node.js framework that uses Express.js under the hood and is highly opinionated framework, which enforces an MVC architecture making it less prone to errors, it uses TypeScript as its primary language, and Nest.js CLI comes with a default testing environment which is configured with Jest. <br/>
-  Comparing this with the other popular frameworks, such as Express.js, Nest.js wins in the case since Express is a very unopinionated framework that uses JavaScript and using it with TypeScript would require extra time and effort.
+## Quick Start
 
-- **MySQL as the Database** <br/>
-  Since there was a choice between MySQL and PostgreSQL in the requirements and both of them are relational databases, I picked MySQL. Both of the aforementioned databases would be a good fit for this project. PostgreSQL is more feasible if the project is going to scale with complex queries, a variety of data types, and analytical processing. However for a smaller project that does not need feature-rich database queries, MySQL is faster, and more widely used, that is why I picked it.
+### Prerequisites
 
-- **TypeORM as the ORM Library** <br/>
-  TypeORM is built for TypeScript and is recommended when using TypeScript in a project. On the other hand, using Sequelize with TypeScript requires extra packages. In my opinion, this makes TypeORM more suitable for using it with Nest.js.
+- Node.js (v16+)
+- Docker and Docker Compose
+- npm or yarn
 
-- **class-validator as the Validation Package** <br/>
-  In the [Nest.js documentation](https://docs.nestjs.com/techniques/validation), it is recommended to use the `class-validator` package because Nest.js's `ValidationPipe` already makes use of it. After further reading, I found that this package already has all the validation that I need in this project and decided to use it.
+### 1. Configure Environment Variables
 
-## Installation
-
-To install this project and run it locally, please clone the project first, navigate to the root directory and run `npm i` to install the required packaged, and then follow the following instructions:
-
-### 1) Configuration
-
-Create a .env file in the root diectory, add the following keys, and provide values of your choice to the keys without values:
-
-```
-MYSQL_ROOT_PASSWORD
-MYSQL_USER
-MYSQL_PASSWORD
-MYSQL_PORT
-API_PORT
-MYSQL_HOST=localhost
-MYSQL_DATABASE=products_db
-```
-
-These keys will be used throughout the project for the database connection. Since the database runs in a docker container in this project, `MYSQL_HOST` value would be equal to `localhost`, and `MYSQL_DATABASE` is the name of the database that the project will use. The key `API_PORT` is the port on which the API will run.
-
-### 2) Database
-
-The database has one table called `products` and has the following structure:
-
-| Column Name | Data Type    |
-| ----------- | ------------ |
-| product_id  | INT          |
-| name        | VARCHAR(255) |
-| price       | FLOAT(10,2)  |
-| description | TEXT         |
-| created_at  | DATETIME     |
-| updated_at  | DATETIME     |
-
-The first step is running the database docker container and seeding the database. Open the the terminal and run the following commands:
-
-Create a local volume for the container
+Copy the example environment file (contains working default values for local development):
 
 ```bash
-$ docker volume create --name mysql_products_volume -d local
+cp .env.example .env
 ```
 
-Run the database container in the background
+The `.env.example` file includes pre-configured values suitable for local development. You can use it as-is or customize the values. See [Environment Variables Reference](#Environment-Variables-Reference) for details.
+
+> **Important**: The same `.env` file is used by Docker Compose, TypeORM, and the Nest.js application. There is no need to maintain separate configuration files.
+>
+> **⚠️  Critical**: The application code has **no fallback defaults**. If the `.env` file is missing or incomplete, the application will **fail to start** with a clear error message listing all missing variables.
+
+### (Optional) Verify Configuration Consistency
+
+Before starting services, you can run the built-in configuration check to verify all configuration files are aligned:
 
 ```bash
- $ docker-compose up -d
+npm run check-config
 ```
 
-After running these commands, the database container will be up and running in docker in the background. The [docker-compose.yml](https://github.com/maryamaljanabi/demo-project/blob/master/docker-compose.yml) file configures Adminer client to interact with the database. To access the seeded database through Adminer GUI, go to:
-http://localhost:8080/
+This command checks:
+- All required files exist
+- Variables in `docker-compose.yml` are defined in `.env.example`
+- Variables used by TypeORM are defined in `.env.example`
+- Validation rules in `env.validation.ts` matches `.env.example`
+- No fallback defaults exist in TypeORM config
+- Port mapping format is correct
+- `init/seed.sql` mount is configured
 
-And fill the following fields based on the values specified in the .env file for each key name (except the Server field).
+Expected output:
+```
+✅ 所有配置检查通过!
+```
 
-| Field    | .ENV Value        |
-| -------- | ----------------- |
-| Server   | mysql-products-db |
-| Username | MYSQL_USER        |
-| Password | MYSQL_PASSWORD    |
-| Database | MYSQL_DATABASE    |
+### 2. Start Database (Docker)
 
-### 3) Nest.js API
-
-To start the application with the server listening for HTTP requests on the specified port in the `main.ts` file, _which in this application is port 3000_, run the following command in the terminal:
+Start the MySQL database and Adminer GUI using Docker Compose:
 
 ```bash
- $ npm run start
+docker-compose up -d
 ```
 
-Or to automatically watch for changes:
+This will:
+- Start a MySQL 8.0 container on port `${MYSQL_PORT}` (default: 3306)
+- Initialize the database with schema and seed data from `./init/seed.sql`
+- Start Adminer on port 8080 for database management
+- Create a persistent volume for database data
+
+Wait for the database to be ready (approximately 30 seconds). You can check the status:
 
 ```bash
- $ npm run start:dev
+docker-compose ps
 ```
 
-The application now should be running on the port specified in the `.env` file with the key `API_PORT`.
+### 3. Start Nest.js API
 
-The available API endpoints are as follows:
+Install dependencies:
 
-- Get all products
-
-```
- [GET]: http://localhost:API_PORT/products
+```bash
+npm install
 ```
 
-- Get one product by id. If id doesn't exist, throws an error.
+Start the development server:
+
+```bash
+npm run start:dev
+```
+
+Or for production:
+
+```bash
+npm run build
+npm run start:prod
+```
+
+The API will be running at `http://localhost:${API_PORT}` (default: 3000).
+
+> **Configuration Validation**: On startup, the application will validate all required environment variables. If any are missing or invalid, the application will exit with a clear error message indicating what needs to be fixed.
+
+## Environment Variables Reference
+
+All configuration is managed through a single `.env` file.
+
+> **Key Principle**: `.env.example` provides **sample values** for quick local setup, but the **application code has NO fallback defaults**. If `.env` is missing or incomplete, the application will fail to start with a clear error.
+
+| Variable           | Required | Example Value (in .env.example) | Description                                                                 |
+| ------------------ | -------- | ------------------------------- | --------------------------------------------------------------------------- |
+| `MYSQL_ROOT_PASSWORD` | ✅ Yes  | `root123`                       | MySQL root user password (used by Docker for container initialization)     |
+| `MYSQL_USER`       | ✅ Yes    | `app_user`                      | MySQL application username (grants access to `MYSQL_DATABASE`)             |
+| `MYSQL_PASSWORD`   | ✅ Yes    | `app_pass123`                   | MySQL application user password                                             |
+| `MYSQL_DATABASE`   | ✅ Yes    | `products_db`                   | MySQL database name. `init/seed.sql` runs in this database context         |
+| `MYSQL_PORT`       | ✅ Yes    | `3306`                          | MySQL host port (maps to container port 3306)                               |
+| `MYSQL_HOST`       | ✅ Yes    | `localhost`                     | MySQL host: `localhost` (local dev) or `mysql-products-db` (Docker network) |
+| `API_PORT`         | ✅ Yes    | `3000`                          | Nest.js API server port                                                     |
+| `NODE_ENV`         | ⚪ No     | `development`                   | Node environment: `development` \| `production` \| `test`                  |
+
+### Configuration Flow
 
 ```
- [GET]: http://localhost:API_PORT/products/:id
+.env (single source of truth)
+  ├─→ npm run check-config        ← 配置一致性检查（可选，不依赖 Docker）
+  │     ├─→ 验证 .env.example, docker-compose.yml, typeorm.config.ts, env.validation.ts 变量一致
+  │     ├─→ 检查无兜底默认值
+  │     ├─→ 检查端口映射格式
+  │     └─→ 检查 seed.sql 挂载配置
+  ├─→ docker-compose.yml
+  │    ├─→ MySQL container environment vars
+  │    ├─→ Port mapping: ${MYSQL_PORT}:3306
+  │    └─→ Volume mount: ./init → /docker-entrypoint-initdb.d (seed.sql auto-runs)
+  └─→ Nest.js ConfigModule
+       ├─→ env.validation.ts (startup validation, no fallbacks)
+       └─→ typeorm.config.ts (database connection, no fallbacks)
 ```
 
-- Create a product. Must provide the product in the body as follows:
+## Database Schema
 
-```
-{ name*	string
-  price*	number
-  description*	string
+The database has one table called `products`. The schema is defined in `init/seed.sql` and automatically applied when the MySQL container starts for the first time:
+
+| Column Name | Data Type    | Attributes               |
+| ----------- | ------------ | ------------------------ |
+| product_id  | INT          | PRIMARY KEY, AUTO_INCREMENT |
+| name        | VARCHAR(255) | NOT NULL                 |
+| price       | FLOAT(10,2)  | NOT NULL                 |
+| description | TEXT         | NULLABLE                 |
+| created_at  | DATETIME     | DEFAULT CURRENT_TIMESTAMP |
+| updated_at  | DATETIME     | DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP |
+
+The `init/seed.sql` script also inserts 4 sample products. It is mounted into the MySQL container via `docker-compose.yml` and executes in the context of `${MYSQL_DATABASE}`.
+
+## API Endpoints
+
+| Method | Endpoint              | Description                          |
+| ------ | --------------------- | ------------------------------------ |
+| GET    | `/products`           | Get all products                     |
+| GET    | `/products/:id`       | Get a single product by ID           |
+| POST   | `/products`           | Create a new product                 |
+| PATCH  | `/products/:id`       | Update an existing product           |
+| DELETE | `/products/:id`       | Delete a product                     |
+
+**Request Body for POST/PATCH:**
+
+```json
+{
+  "name": "Product Name",
+  "price": 19.99,
+  "description": "Product description"
 }
 ```
 
-```
- [POST]: http://localhost:API_PORT/products
-```
+## OpenAPI Specification
 
-- Update a product by id. If id doesn't exist, throws an error. Can provide any field _(name, price, or description)_ to be updated.
+This project is configured with Swagger for OpenAPI Specification. Access the Swagger UI at:
 
 ```
- [PATCH]: http://localhost:API_PORT/products/:id
+http://localhost:${API_PORT}/api/
 ```
 
-- Delete a product by id. If id doesn't exist, throws an error.
+## Adminer (Database GUI)
+
+Adminer is available for database management at:
 
 ```
- [DELETE]: http://localhost:API_PORT/products/:id
+http://localhost:8080/
 ```
 
-### 4) OpenAPI Specification
+Login with the following credentials (matching your `.env` file):
 
-This project is configured with Swagger for OpenAPI Specification. To check the Swagger UI of this application, go to:
+| Field    | Value                  |
+| -------- | ---------------------- |
+| System   | MySQL                  |
+| Server   | `mysql-products-db`    |
+| Username | `${MYSQL_USER}`        |
+| Password | `${MYSQL_PASSWORD}`    |
+| Database | `${MYSQL_DATABASE}`    |
 
-```
- http://localhost:API_PORT/api/
-```
+## Unit Testing
 
-### 5) Unit Testing
-
-As specified in the challenge's pdf file, the unit tests were written using jest for the `products.service.ts`. To run the tests, use the following command:
+Unit tests are written using Jest for the products service. To run the tests:
 
 ```bash
-$ npm test products.service
+npm test products.service
 ```
 
-The output should be as follows:
+Expected output:
 
 ```bash
 Test Suites: 1 passed, 1 total
@@ -168,3 +229,46 @@ Tests:       9 passed, 9 total
 Snapshots:   0 total
 Time:        7.114 s
 ```
+
+## Troubleshooting
+
+### Application fails to start with configuration error
+
+If you see an error like:
+
+```
+❌ 环境配置校验失败
+缺少以下必需的环境变量:
+  - MYSQL_USER
+  - MYSQL_PASSWORD
+```
+
+**Solution**: 
+1. Ensure `.env` file exists in the project root
+2. Copy from template if missing: `cp .env.example .env`
+3. Fill in **all** required variables (no defaults are provided)
+4. Restart the application
+
+### Database connection refused
+
+**Solution**: 
+1. Ensure Docker containers are running: `docker-compose ps`
+2. Verify `MYSQL_HOST` in `.env`:
+   - Use `localhost` when running the API locally
+   - Use `mysql-products-db` when running the API in Docker
+3. Check that `MYSQL_PORT` matches the port mapped in `docker-compose.yml`
+4. Confirm the MySQL container is healthy: `docker inspect mysql-products-db | grep Health`
+
+### Seed data not applied
+
+If the `products` table is missing or empty:
+
+**Solution**:
+1. The `init/seed.sql` script only runs on **first container start** (when the volume is empty)
+2. To re-apply seed data, reset the volume:
+   ```bash
+   docker-compose down -v
+   docker-compose up -d
+   ```
+
+**Warning**: This will delete all existing database data.

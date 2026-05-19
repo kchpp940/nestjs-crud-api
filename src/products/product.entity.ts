@@ -22,13 +22,6 @@ export class Product {
   description: string;
 
   @Column({
-    type: 'int',
-    nullable: false,
-    default: 0,
-  })
-  stock: number;
-
-  @Column({
     nullable: false,
     default: () => 'CURRENT_TIMESTAMP',
   })

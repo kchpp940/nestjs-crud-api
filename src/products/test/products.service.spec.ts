@@ -4,19 +4,12 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Product } from '../product.entity';
 import { ProductsService } from '../products.service';
-import { StockService } from '../stock.service';
 import { mockProductsRepository } from './mockProductsRepository';
 import { productsStub, productStub } from './product.stub';
 
 describe('ProductsService', () => {
   let service: ProductsService;
   let productRepository: Repository<Product>;
-  let stockService: StockService;
-
-  const mockStockService = {
-    increaseStock: jest.fn().mockResolvedValue(productStub()),
-    decreaseStock: jest.fn().mockResolvedValue(productStub()),
-  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -26,16 +19,11 @@ describe('ProductsService', () => {
           provide: getRepositoryToken(Product),
           useValue: mockProductsRepository,
         },
-        {
-          provide: StockService,
-          useValue: mockStockService,
-        },
       ],
     }).compile();
 
     service = module.get<ProductsService>(ProductsService);
     productRepository = module.get(getRepositoryToken(Product));
-    stockService = module.get<StockService>(StockService);
   });
 
   afterEach(() => {
@@ -141,26 +129,6 @@ describe('ProductsService', () => {
         product_id: id,
       });
       expect(productRepository.delete).toBeCalledTimes(0);
-    });
-  });
-
-  describe('addStock', () => {
-    it('should add stock to a product in response format', async () => {
-      const result = await service.addStock(1, 10);
-      expect(result.data.product_id).toEqual(productStub().product_id);
-      expect(result.meta.timestamp).toBeDefined();
-      expect(stockService.increaseStock).toBeCalledTimes(1);
-      expect(stockService.increaseStock).toBeCalledWith(1, 10);
-    });
-  });
-
-  describe('removeStock', () => {
-    it('should remove stock from a product in response format', async () => {
-      const result = await service.removeStock(1, 5);
-      expect(result.data.product_id).toEqual(productStub().product_id);
-      expect(result.meta.timestamp).toBeDefined();
-      expect(stockService.decreaseStock).toBeCalledTimes(1);
-      expect(stockService.decreaseStock).toBeCalledWith(1, 5);
     });
   });
 });

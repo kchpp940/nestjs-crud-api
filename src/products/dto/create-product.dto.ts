@@ -27,9 +27,4 @@ export class CreateProductDto {
   @IsString({ message: 'description must be a text' })
   @ApiProperty()
   description: string;
-
-  @IsNumber()
-  @Min(0)
-  @ApiProperty()
-  stock: number;
 }
