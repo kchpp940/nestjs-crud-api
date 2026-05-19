@@ -1,17 +1,16 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+const envModule = ConfigModule.forRoot({
+  isGlobal: true,
+});
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { getTypeOrmConfig } from 'src/config/typeorm.config';
+import { typeormConnectionConfig } from 'src/config/typeorm.config';
 import { ProductsModule } from './products/products.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-    }),
-    TypeOrmModule.forRootAsync({
-      useFactory: () => getTypeOrmConfig(),
-    }),
+    envModule,
+    TypeOrmModule.forRoot(typeormConnectionConfig),
     ProductsModule,
   ],
 })
