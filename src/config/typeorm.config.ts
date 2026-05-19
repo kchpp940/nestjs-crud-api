@@ -1,15 +1,20 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { getDatabaseConfig } from './database.config';
 
-const port: number = parseInt(<string>process.env.PORT) || 3306;
+export function getTypeOrmConfig(): TypeOrmModuleOptions {
+  const dbConfig = getDatabaseConfig();
 
-export const typeormConnectionConfig: TypeOrmModuleOptions = {
-  type: 'mysql',
-  host: process.env.MYSQL_HOST,
-  port: port,
-  username: process.env.MYSQL_USER,
-  password: process.env.MYSQL_PASSWORD,
-  database: process.env.MYSQL_DATABASE,
-  entities: ['dist/**/*.entity{.ts,.js}'],
-  synchronize: true,
-  timezone: 'utc',
-};
+  return {
+    type: 'mysql',
+    host: dbConfig.host,
+    port: dbConfig.port,
+    username: dbConfig.username,
+    password: dbConfig.password,
+    database: dbConfig.database,
+    entities: ['dist/**/*.entity{.ts,.js}'],
+    synchronize: true,
+    timezone: 'utc',
+  };
+}
+
+export const typeormConnectionConfig = getTypeOrmConfig;

@@ -36,21 +36,33 @@ To install this project and run it locally, please clone the project first, navi
 
 ### 1) Configuration
 
-Create a .env file in the root diectory, add the following keys, and provide values of your choice to the keys without values:
+Create a `.env` file in the root directory with the following environment variables:
 
 ```
-MYSQL_ROOT_PASSWORD
-MYSQL_USER
-MYSQL_PASSWORD
-MYSQL_PORT
-API_PORT
 MYSQL_HOST=localhost
+MYSQL_PORT=3306
+MYSQL_USER=admin
+MYSQL_PASSWORD=your_password
 MYSQL_DATABASE=products_db
+MYSQL_ROOT_PASSWORD=your_root_password
+API_PORT=3000
 ```
 
-These keys will be used throughout the project for the database connection. Since the database runs in a docker container in this project, `MYSQL_HOST` value would be equal to `localhost`, and `MYSQL_DATABASE` is the name of the database that the project will use. The key `API_PORT` is the port on which the API will run.
+**Environment Variables Reference:**
 
-### 2) Database
+| Variable | Description | Required |
+| -------- | ----------- | -------- |
+| `MYSQL_HOST` | Database host address. Use `localhost` for local Docker setup, or the service name `mysql-products-db` when running API in Docker | ✅ |
+| `MYSQL_PORT` | MySQL port. Maps to host port in Docker, connects to container port 3306 | ✅ |
+| `MYSQL_USER` | MySQL username for the application | ✅ |
+| `MYSQL_PASSWORD` | MySQL password for the application user | ✅ |
+| `MYSQL_DATABASE` | Database name to use | ✅ |
+| `MYSQL_ROOT_PASSWORD` | MySQL root password (for Docker container initialization) | ✅ |
+| `API_PORT` | Port on which the Nest.js API will run | ✅ |
+
+**IMPORTANT:** The application will fail to start with a clear error message if any of the required `MYSQL_*` variables are missing.
+
+### 2) Start Database (Docker)
 
 The database has one table called `products` and has the following structure:
 
@@ -63,47 +75,59 @@ The database has one table called `products` and has the following structure:
 | created_at  | DATETIME     |
 | updated_at  | DATETIME     |
 
-The first step is running the database docker container and seeding the database. Open the the terminal and run the following commands:
-
-Create a local volume for the container
+**Start the database container:**
 
 ```bash
-$ docker volume create --name mysql_products_volume -d local
+$ docker-compose up -d
 ```
 
-Run the database container in the background
+This starts:
+- MySQL container with port mapping `${MYSQL_PORT}:3306` (host port from .env → container port 3306)
+- Adminer GUI at http://localhost:8080/
 
-```bash
- $ docker-compose up -d
-```
+**Access database via Adminer:**
 
-After running these commands, the database container will be up and running in docker in the background. The [docker-compose.yml](https://github.com/maryamaljanabi/demo-project/blob/master/docker-compose.yml) file configures Adminer client to interact with the database. To access the seeded database through Adminer GUI, go to:
-http://localhost:8080/
-
-And fill the following fields based on the values specified in the .env file for each key name (except the Server field).
-
-| Field    | .ENV Value        |
+| Field    | Value             |
 | -------- | ----------------- |
 | Server   | mysql-products-db |
-| Username | MYSQL_USER        |
-| Password | MYSQL_PASSWORD    |
-| Database | MYSQL_DATABASE    |
+| Username | `${MYSQL_USER}`   |
+| Password | `${MYSQL_PASSWORD}`|
+| Database | `${MYSQL_DATABASE}`|
+
+**Stop the database:**
+
+```bash
+$ docker-compose down
+```
+
+To stop and remove the volume (reset database):
+
+```bash
+$ docker-compose down -v
+```
 
 ### 3) Nest.js API
 
-To start the application with the server listening for HTTP requests on the specified port in the `main.ts` file, _which in this application is port 3000_, run the following command in the terminal:
+**Start the API locally:**
+
+Make sure the database container is running first, then:
 
 ```bash
- $ npm run start
+$ npm run start
 ```
 
-Or to automatically watch for changes:
+Or with auto-reload for development:
 
 ```bash
- $ npm run start:dev
+$ npm run start:dev
 ```
 
-The application now should be running on the port specified in the `.env` file with the key `API_PORT`.
+The application will be running on `http://localhost:${API_PORT}`.
+
+**Troubleshooting:**
+
+- If you see `Missing required MySQL environment variables` error, check your `.env` file has all required `MYSQL_*` variables set
+- If connection fails, verify `MYSQL_HOST=localhost` (for local API + Docker DB setup) and `MYSQL_PORT` matches the host port in docker-compose
 
 The available API endpoints are as follows:
 
