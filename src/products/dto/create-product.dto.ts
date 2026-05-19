@@ -6,8 +6,9 @@ import {
   Max,
   Min,
   MinLength,
+  IsOptional,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateProductDto {
   @IsNotEmpty()
@@ -27,4 +28,10 @@ export class CreateProductDto {
   @IsString({ message: 'description must be a text' })
   @ApiProperty()
   description: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @ApiPropertyOptional()
+  category?: string;
 }

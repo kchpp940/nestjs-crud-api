@@ -1,31 +1,51 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Product } from '../product.entity';
-import { ProductResponseBuilder } from '../product.response-builder';
 import { ProductsService } from '../products.service';
 import { mockProductsRepository } from './mockProductsRepository';
 import { productsStub, productStub } from './product.stub';
+import { ProductQueryBuilder } from '../product-query.builder';
+import {
+  QueryProductDto,
+  SortField,
+  SortOrder,
+} from '../dto/query-product.dto';
 
 describe('ProductsService', () => {
   let service: ProductsService;
   let productRepository: Repository<Product>;
+  let productQueryBuilder: ProductQueryBuilder;
+
+  const mockQueryBuilder = {
+    getManyAndCount: jest
+      .fn()
+      .mockResolvedValue([productsStub(), productsStub().length]),
+  } as unknown as SelectQueryBuilder<Product>;
+
+  const mockProductQueryBuilder = {
+    build: jest.fn().mockReturnValue(mockQueryBuilder),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductsService,
-        ProductResponseBuilder,
         {
           provide: getRepositoryToken(Product),
           useValue: mockProductsRepository,
+        },
+        {
+          provide: ProductQueryBuilder,
+          useValue: mockProductQueryBuilder,
         },
       ],
     }).compile();
 
     service = module.get<ProductsService>(ProductsService);
     productRepository = module.get(getRepositoryToken(Product));
+    productQueryBuilder = module.get<ProductQueryBuilder>(ProductQueryBuilder);
   });
 
   afterEach(() => {
@@ -37,24 +57,29 @@ describe('ProductsService', () => {
   });
 
   describe('getAll', () => {
-    it('should return a product list response with data and meta', async () => {
-      const result = await service.getAll();
-      expect(result.data.length).toBe(2);
-      expect(result.data[0].product_id).toEqual(productsStub()[0].product_id);
-      expect(result.data[0].name).toEqual(productsStub()[0].name);
-      expect(result.meta).toBeDefined();
-      expect(result.meta.resource).toBe('products');
-      expect(result.meta.total).toBe(2);
+    it('should return paginated products', async () => {
+      const query: QueryProductDto = {
+        page: 1,
+        limit: 10,
+        sortBy: SortField.CREATED_AT,
+        sortOrder: SortOrder.DESC,
+      };
+
+      const result = await service.getAll(query);
+
+      expect(productQueryBuilder.build).toBeCalledWith(productRepository, query);
+      expect(mockQueryBuilder.getManyAndCount).toBeCalledTimes(1);
+      expect(result.data).toEqual(productsStub());
+      expect(result.page).toBe(1);
+      expect(result.limit).toBe(10);
+      expect(result.total).toBe(productsStub().length);
+      expect(result.totalPages).toBe(1);
     });
   });
 
   describe('getOneById', () => {
-    it('should get a single product response with data and meta', async () => {
-      const result = await service.getOneById(1);
-      expect(result.data.product_id).toEqual(productStub().product_id);
-      expect(result.data.name).toEqual(productStub().name);
-      expect(result.meta).toBeDefined();
-      expect(result.meta.resource).toBe('products');
+    it('should get a single product', () => {
+      expect(service.getOneById(1)).resolves.toEqual(productStub());
       expect(productRepository.findOneOrFail).toBeCalledWith({
         where: { product_id: 1 },
       });
@@ -79,12 +104,8 @@ describe('ProductsService', () => {
   });
 
   describe('create', () => {
-    it('should successfully create a product and return response with data and meta', async () => {
-      const result = await service.create(productStub());
-      expect(result.data.product_id).toEqual(productStub().product_id);
-      expect(result.data.name).toEqual(productStub().name);
-      expect(result.meta).toBeDefined();
-      expect(result.meta.resource).toBe('products');
+    it('should successfully create a product', () => {
+      expect(service.create(productStub())).resolves.toEqual(productStub());
       expect(productRepository.create).toBeCalledTimes(1);
       expect(productRepository.create).toBeCalledWith(productStub());
       expect(productRepository.save).toBeCalledTimes(1);
@@ -92,17 +113,18 @@ describe('ProductsService', () => {
   });
 
   describe('update', () => {
-    it('should update a product and return response with data and meta', async () => {
-      const result = await service.update(1, productStub());
-      expect(result.data.product_id).toEqual(productStub().product_id);
-      expect(result.data.name).toEqual(productStub().name);
-      expect(result.meta).toBeDefined();
-      expect(result.meta.resource).toBe('products');
+    it('should update a product', async () => {
+      const updatedProduct = await service.update(1, productStub());
+      expect(updatedProduct).toEqual({
+        ...productStub(),
+        updated_at: updatedProduct.updated_at,
+      });
       expect(productRepository.findOneBy).toBeCalledTimes(1);
       expect(productRepository.findOneBy).toBeCalledWith({
         product_id: 1,
       });
       expect(productRepository.save).toBeCalledTimes(1);
+      expect(productRepository.save).toBeCalledWith(updatedProduct);
     });
 
     it("should return an http error when product id doesn't exist", async () => {
@@ -122,14 +144,15 @@ describe('ProductsService', () => {
   });
 
   describe('delete', () => {
-    it('should delete a product and return the product id', async () => {
+    it('should soft delete a product', async () => {
       const deletedId = await service.delete(1);
       expect(deletedId).toEqual(1);
       expect(productRepository.findOneBy).toBeCalledTimes(1);
       expect(productRepository.findOneBy).toBeCalledWith({
         product_id: 1,
       });
-      expect(productRepository.delete).toBeCalledTimes(1);
+      expect(productRepository.softDelete).toBeCalledTimes(1);
+      expect(productRepository.softDelete).toBeCalledWith(1);
     });
 
     it("should return an http error when product id doesn't exist", async () => {
@@ -142,7 +165,7 @@ describe('ProductsService', () => {
       expect(spy).toBeCalledWith({
         product_id: id,
       });
-      expect(productRepository.delete).toBeCalledTimes(0);
+      expect(productRepository.softDelete).toBeCalledTimes(0);
     });
   });
 });

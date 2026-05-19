@@ -1,32 +1,40 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateProductDto, UpdateProductDto } from './dto/index';
 import {
-  ProductListResponse,
-  SingleProductResponse,
-} from './dto/product-response.dto';
+  CreateProductDto,
+  UpdateProductDto,
+  QueryProductDto,
+  PaginatedProductsResultDto,
+} from './dto/index';
 import { Product } from './product.entity';
-import { ProductResponseBuilder } from './product.response-builder';
+import { ProductQueryBuilder } from './product-query.builder';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product) private productRepository: Repository<Product>,
-    private responseBuilder: ProductResponseBuilder,
+    private productQueryBuilder: ProductQueryBuilder,
   ) {}
 
-  async getAll(): Promise<ProductListResponse> {
-    const products = await this.productRepository.find();
-    return this.responseBuilder.buildList(products);
+  async getAll(query: QueryProductDto): Promise<PaginatedProductsResultDto> {
+    const qb = this.productQueryBuilder.build(this.productRepository, query);
+    const [data, total] = await qb.getManyAndCount();
+
+    return {
+      data,
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+    };
   }
 
-  async getOneById(id: number): Promise<SingleProductResponse> {
+  async getOneById(id: number): Promise<Product> {
     try {
-      const product = await this.productRepository.findOneOrFail({
+      return await this.productRepository.findOneOrFail({
         where: { product_id: id },
       });
-      return this.responseBuilder.buildSingle(product);
     } catch (err) {
       console.log('Get one product by id error: ', err.message ?? err);
       throw new HttpException(
@@ -36,16 +44,12 @@ export class ProductsService {
     }
   }
 
-  async create(product: CreateProductDto): Promise<SingleProductResponse> {
+  async create(product: CreateProductDto): Promise<Product> {
     const createdProduct = this.productRepository.create(product);
-    const saved = await this.productRepository.save(createdProduct);
-    return this.responseBuilder.buildSingle(saved);
+    return await this.productRepository.save(createdProduct);
   }
 
-  async update(
-    id: number,
-    product: UpdateProductDto,
-  ): Promise<SingleProductResponse> {
+  async update(id: number, product: UpdateProductDto): Promise<Product> {
     let foundProduct = await this.productRepository.findOneBy({
       product_id: id,
     });
@@ -58,8 +62,7 @@ export class ProductsService {
     }
 
     foundProduct = { ...foundProduct, ...product, updated_at: new Date() };
-    const updated = await this.productRepository.save(foundProduct);
-    return this.responseBuilder.buildSingle(updated);
+    return await this.productRepository.save(foundProduct);
   }
 
   async delete(id: number): Promise<number> {
@@ -74,7 +77,7 @@ export class ProductsService {
       );
     }
 
-    await this.productRepository.delete(id);
+    await this.productRepository.softDelete(id);
     return foundProduct.product_id;
   }
 }

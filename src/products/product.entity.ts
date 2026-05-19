@@ -1,4 +1,9 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  DeleteDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 @Entity({ name: 'products' })
 export class Product {
@@ -22,6 +27,12 @@ export class Product {
   description: string;
 
   @Column({
+    nullable: true,
+    length: 100,
+  })
+  category: string;
+
+  @Column({
     nullable: false,
     default: () => 'CURRENT_TIMESTAMP',
   })
@@ -32,4 +43,9 @@ export class Product {
     default: () => 'CURRENT_TIMESTAMP',
   })
   updated_at: Date;
+
+  @DeleteDateColumn({
+    nullable: true,
+  })
+  deleted_at: Date;
 }
