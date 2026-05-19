@@ -11,10 +11,12 @@ export class Product {
   name: string;
 
   @Column({
-    type: 'float',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
     nullable: false,
   })
-  price: number;
+  price: string;
 
   @Column({
     type: 'text',
@@ -22,17 +24,14 @@ export class Product {
   description: string;
 
   @Column({
-    type: 'datetime',
     nullable: false,
     default: () => 'CURRENT_TIMESTAMP',
   })
   created_at: Date;
 
   @Column({
-    type: 'datetime',
     nullable: false,
     default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
   })
   updated_at: Date;
 }

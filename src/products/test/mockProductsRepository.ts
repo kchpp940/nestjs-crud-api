@@ -5,9 +5,7 @@ export const mockProductsRepository = {
   find: jest.fn().mockResolvedValue(productsStub()),
   findOneOrFail: jest.fn().mockResolvedValue(productStub()),
   findOneBy: jest.fn().mockResolvedValue(productStub()),
-  findOneByOrFail: jest.fn().mockResolvedValue(productStub()),
   create: jest.fn().mockResolvedValue(productStub()),
   save: jest.fn((product: Product) => product),
-  update: jest.fn().mockResolvedValue({ affected: 1 }),
   delete: jest.fn((id: number) => id),
 };

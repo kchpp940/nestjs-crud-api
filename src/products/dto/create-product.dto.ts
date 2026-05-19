@@ -18,10 +18,17 @@ export class CreateProductDto {
   name: string;
 
   @IsNotEmpty()
-  @IsNumber()
-  @Max(9999999999)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Max(99999999.99)
   @Min(0)
-  @ApiProperty()
+  @ApiProperty({
+    description: '商品价格，最多保留2位小数，范围：0 ~ 99999999.99',
+    example: 99.99,
+    type: 'number',
+    format: 'float',
+    minimum: 0,
+    maximum: 99999999.99,
+  })
   price: number;
 
   @IsString({ message: 'description must be a text' })

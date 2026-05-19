@@ -9,41 +9,82 @@ import {
   UsePipes,
   ValidationPipe,
   Patch,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { CreateProductDto, UpdateProductDto } from './dto/index';
-import { Product } from './product.entity';
+import {
+  CreateProductDto,
+  UpdateProductDto,
+  ProductResponseDto,
+} from './dto/index';
 import { ProductsService } from './products.service';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('products')
 @Controller('products')
 export class ProductsController {
   constructor(private productsService: ProductsService) {}
 
   @Get()
-  async GetAll(): Promise<Product[]> {
+  @ApiOperation({ summary: '获取所有商品' })
+  @ApiResponse({
+    status: 200,
+    description: '商品列表',
+    type: [ProductResponseDto],
+  })
+  async GetAll(): Promise<ProductResponseDto[]> {
     return this.productsService.getAll();
   }
 
   @Get(':id')
-  async GetOne(@Param('id', ParseIntPipe) id: number): Promise<Product> {
+  @ApiOperation({ summary: '根据ID获取商品' })
+  @ApiResponse({
+    status: 200,
+    description: '商品详情',
+    type: ProductResponseDto,
+  })
+  @ApiResponse({ status: 404, description: '商品不存在' })
+  async GetOne(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ProductResponseDto> {
     return this.productsService.getOneById(id);
   }
 
   @Post()
-  async create(@Body() product: CreateProductDto): Promise<Product> {
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: '创建商品' })
+  @ApiResponse({
+    status: 201,
+    description: '商品创建成功',
+    type: ProductResponseDto,
+  })
+  @ApiResponse({ status: 400, description: '请求参数错误' })
+  async create(@Body() product: CreateProductDto): Promise<ProductResponseDto> {
     return this.productsService.create(product);
   }
 
   @Patch(':id')
   @UsePipes(ValidationPipe)
+  @ApiOperation({ summary: '更新商品' })
+  @ApiResponse({
+    status: 200,
+    description: '商品更新成功',
+    type: ProductResponseDto,
+  })
+  @ApiResponse({ status: 404, description: '商品不存在' })
+  @ApiResponse({ status: 400, description: '请求参数错误' })
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() product: UpdateProductDto,
-  ): Promise<Product> {
+  ): Promise<ProductResponseDto> {
     return this.productsService.update(id, product);
   }
 
   @Delete(':id')
-  async delete(@Param('id') id: number): Promise<number> {
+  @ApiOperation({ summary: '删除商品' })
+  @ApiResponse({ status: 200, description: '商品删除成功' })
+  @ApiResponse({ status: 404, description: '商品不存在' })
+  async delete(@Param('id', ParseIntPipe) id: number): Promise<number> {
     return this.productsService.delete(id);
   }
 }
