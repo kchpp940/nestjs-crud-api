@@ -1,5 +1,4 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
-import { AmountColumn } from '../common/amount';
 
 @Entity({ name: 'products' })
 export class Product {
@@ -11,8 +10,11 @@ export class Product {
   })
   name: string;
 
-  @AmountColumn()
-  price: string;
+  @Column({
+    type: 'float',
+    nullable: false,
+  })
+  price: number;
 
   @Column({
     type: 'text',

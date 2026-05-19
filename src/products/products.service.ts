@@ -1,28 +1,32 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateProductDto, UpdateProductDto, ProductResponseDto } from './dto/index';
+import { CreateProductDto, UpdateProductDto } from './dto/index';
+import {
+  ProductListResponse,
+  SingleProductResponse,
+} from './dto/product-response.dto';
 import { Product } from './product.entity';
-import { toProductResponse, toProductResponseList } from './mappers/product.mapper';
-import { dtoNumberToDatabaseString } from '../common/amount';
+import { ProductResponseBuilder } from './product.response-builder';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product) private productRepository: Repository<Product>,
+    private responseBuilder: ProductResponseBuilder,
   ) {}
 
-  async getAll(): Promise<ProductResponseDto[]> {
+  async getAll(): Promise<ProductListResponse> {
     const products = await this.productRepository.find();
-    return toProductResponseList(products);
+    return this.responseBuilder.buildList(products);
   }
 
-  async getOneById(id: number): Promise<ProductResponseDto> {
+  async getOneById(id: number): Promise<SingleProductResponse> {
     try {
       const product = await this.productRepository.findOneOrFail({
         where: { product_id: id },
       });
-      return toProductResponse(product);
+      return this.responseBuilder.buildSingle(product);
     } catch (err) {
       console.log('Get one product by id error: ', err.message ?? err);
       throw new HttpException(
@@ -32,25 +36,16 @@ export class ProductsService {
     }
   }
 
-  async create(dto: CreateProductDto): Promise<ProductResponseDto> {
-    const priceString = dtoNumberToDatabaseString(dto.price);
-    if (priceString === null) {
-      throw new HttpException(
-        '价格格式无效，请确保最多保留两位小数',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    const productData: Partial<Product> = {
-      name: dto.name,
-      description: dto.description,
-      price: priceString,
-    };
-    const createdProduct = this.productRepository.create(productData);
-    const savedProduct = await this.productRepository.save(createdProduct);
-    return toProductResponse(savedProduct);
+  async create(product: CreateProductDto): Promise<SingleProductResponse> {
+    const createdProduct = this.productRepository.create(product);
+    const saved = await this.productRepository.save(createdProduct);
+    return this.responseBuilder.buildSingle(saved);
   }
 
-  async update(id: number, dto: UpdateProductDto): Promise<ProductResponseDto> {
+  async update(
+    id: number,
+    product: UpdateProductDto,
+  ): Promise<SingleProductResponse> {
     let foundProduct = await this.productRepository.findOneBy({
       product_id: id,
     });
@@ -62,26 +57,9 @@ export class ProductsService {
       );
     }
 
-    const updateData: Partial<Product> = {
-      name: dto.name,
-      description: dto.description,
-      updated_at: new Date(),
-    };
-
-    if (dto.price !== undefined) {
-      const priceString = dtoNumberToDatabaseString(dto.price);
-      if (priceString === null) {
-        throw new HttpException(
-          '价格格式无效，请确保最多保留两位小数',
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-      updateData.price = priceString;
-    }
-
-    foundProduct = { ...foundProduct, ...updateData };
-    const updatedProduct = await this.productRepository.save(foundProduct);
-    return toProductResponse(updatedProduct);
+    foundProduct = { ...foundProduct, ...product, updated_at: new Date() };
+    const updated = await this.productRepository.save(foundProduct);
+    return this.responseBuilder.buildSingle(updated);
   }
 
   async delete(id: number): Promise<number> {
