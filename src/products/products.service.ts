@@ -3,10 +3,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   CreateProductDto,
-  GetProductsQueryDto,
-  PaginatedProductsResponseDto,
-  ProductResponseDto,
   UpdateProductDto,
+  ProductResponseDto,
+  toProductResponseDto,
 } from './dto/index';
 import { Product } from './product.entity';
 
@@ -16,71 +15,17 @@ export class ProductsService {
     @InjectRepository(Product) private productRepository: Repository<Product>,
   ) {}
 
-  private toResponseDto(product: Product): ProductResponseDto {
-    return {
-      product_id: product.product_id,
-      name: product.name,
-      price: product.price,
-      description: product.description,
-      created_at: product.created_at,
-      updated_at: product.updated_at,
-    };
-  }
-
-  async getAll(
-    query: GetProductsQueryDto,
-  ): Promise<PaginatedProductsResponseDto> {
-    const { page, limit, search, minPrice, maxPrice, sortBy, sortOrder } =
-      query;
-
-    const skip = (page - 1) * limit;
-
-    const queryBuilder = this.productRepository
-      .createQueryBuilder('product')
-      .where('product.deleted_at IS NULL');
-
-    if (search) {
-      queryBuilder.andWhere('product.name LIKE :search', {
-        search: `%${search}%`,
-      });
-    }
-
-    if (minPrice !== undefined) {
-      queryBuilder.andWhere('product.price >= :minPrice', { minPrice });
-    }
-
-    if (maxPrice !== undefined) {
-      queryBuilder.andWhere('product.price <= :maxPrice', { maxPrice });
-    }
-
-    queryBuilder.orderBy(`product.${sortBy}`, sortOrder);
-
-    const [products, total] = await queryBuilder
-      .skip(skip)
-      .take(limit)
-      .getManyAndCount();
-
-    const totalPages = Math.ceil(total / limit);
-
-    return {
-      data: products.map((product) => this.toResponseDto(product)),
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages,
-      },
-    };
+  async getAll(): Promise<ProductResponseDto[]> {
+    const products = await this.productRepository.find();
+    return products.map(toProductResponseDto);
   }
 
   async getOneById(id: number): Promise<ProductResponseDto> {
     try {
-      const product = await this.productRepository
-        .createQueryBuilder('product')
-        .where('product.product_id = :id', { id })
-        .andWhere('product.deleted_at IS NULL')
-        .getOneOrFail();
-      return this.toResponseDto(product);
+      const product = await this.productRepository.findOneOrFail({
+        where: { product_id: id },
+      });
+      return toProductResponseDto(product);
     } catch (err) {
       console.log('Get one product by id error: ', err.message ?? err);
       throw new HttpException(
@@ -93,18 +38,16 @@ export class ProductsService {
   async create(product: CreateProductDto): Promise<ProductResponseDto> {
     const createdProduct = this.productRepository.create(product);
     const savedProduct = await this.productRepository.save(createdProduct);
-    return this.toResponseDto(savedProduct);
+    return toProductResponseDto(savedProduct);
   }
 
   async update(
     id: number,
     product: UpdateProductDto,
   ): Promise<ProductResponseDto> {
-    let foundProduct = await this.productRepository
-      .createQueryBuilder('product')
-      .where('product.product_id = :id', { id })
-      .andWhere('product.deleted_at IS NULL')
-      .getOne();
+    let foundProduct = await this.productRepository.findOneBy({
+      product_id: id,
+    });
 
     if (!foundProduct) {
       throw new HttpException(
@@ -113,15 +56,14 @@ export class ProductsService {
       );
     }
 
-    foundProduct = { ...foundProduct, ...product, updated_at: new Date() };
-    const savedProduct = await this.productRepository.save(foundProduct);
-    return this.toResponseDto(savedProduct);
+    foundProduct = { ...foundProduct, ...product };
+    const updatedProduct = await this.productRepository.save(foundProduct);
+    return toProductResponseDto(updatedProduct);
   }
 
   async delete(id: number): Promise<number> {
-    const foundProduct = await this.productRepository.findOne({
-      where: { product_id: id },
-      withDeleted: true,
+    const foundProduct = await this.productRepository.findOneBy({
+      product_id: id,
     });
 
     if (!foundProduct) {
@@ -131,44 +73,70 @@ export class ProductsService {
       );
     }
 
-    if (foundProduct.deleted_at) {
-      throw new HttpException(
-        `Product with id ${id} has already been deleted.`,
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
-    await this.productRepository.softDelete(id);
+    await this.productRepository.delete(id);
     return foundProduct.product_id;
   }
 
-  async restore(id: number): Promise<ProductResponseDto> {
-    const foundProduct = await this.productRepository.findOne({
-      where: { product_id: id },
-      withDeleted: true,
-    });
+  async increaseStock(
+    id: number,
+    quantity: number,
+  ): Promise<ProductResponseDto> {
+    const updateResult = await this.productRepository
+      .createQueryBuilder()
+      .update(Product)
+      .set({
+        stock: () => `stock + :quantity`,
+      })
+      .where('product_id = :id', { id })
+      .setParameter('quantity', quantity)
+      .execute();
 
-    if (!foundProduct) {
-      throw new HttpException(
-        `Product with id ${id} not found.`,
-        HttpStatus.NOT_FOUND,
-      );
+    if (updateResult.affected === 0) {
+      const productExists = await this.productRepository.findOneBy({
+        product_id: id,
+      });
+      if (!productExists) {
+        throw new HttpException(
+          `Product with id ${id} not found.`,
+          HttpStatus.NOT_FOUND,
+        );
+      }
     }
 
-    if (!foundProduct.deleted_at) {
+    return this.getOneById(id);
+  }
+
+  async decreaseStock(
+    id: number,
+    quantity: number,
+  ): Promise<ProductResponseDto> {
+    const updateResult = await this.productRepository
+      .createQueryBuilder()
+      .update(Product)
+      .set({
+        stock: () => `stock - :quantity`,
+      })
+      .where('product_id = :id', { id })
+      .andWhere('stock >= :quantity', { quantity })
+      .setParameter('quantity', quantity)
+      .execute();
+
+    if (updateResult.affected === 0) {
+      const product = await this.productRepository.findOneBy({
+        product_id: id,
+      });
+      if (!product) {
+        throw new HttpException(
+          `Product with id ${id} not found.`,
+          HttpStatus.NOT_FOUND,
+        );
+      }
       throw new HttpException(
-        `Product with id ${id} is not deleted.`,
+        `Insufficient stock. Current stock: ${product.stock}, requested: ${quantity}`,
         HttpStatus.BAD_REQUEST,
       );
     }
 
-    await this.productRepository.restore(id);
-
-    const restoredProduct = await this.productRepository
-      .createQueryBuilder('product')
-      .where('product.product_id = :id', { id })
-      .andWhere('product.deleted_at IS NULL')
-      .getOne();
-    return this.toResponseDto(restoredProduct);
+    return this.getOneById(id);
   }
 }
