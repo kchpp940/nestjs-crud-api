@@ -1,9 +1,11 @@
 import {
   Column,
-  DeleteDateColumn,
   Entity,
+  ManyToOne,
+  JoinColumn,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Category } from '../categories/category.entity';
 
 @Entity({ name: 'products' })
 export class Product {
@@ -28,9 +30,15 @@ export class Product {
 
   @Column({
     nullable: true,
-    length: 100,
   })
-  category: string;
+  category_id: number;
+
+  @ManyToOne(() => Category, (category) => category.products, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'category_id' })
+  category: Category;
 
   @Column({
     nullable: false,
@@ -43,9 +51,4 @@ export class Product {
     default: () => 'CURRENT_TIMESTAMP',
   })
   updated_at: Date;
-
-  @DeleteDateColumn({
-    nullable: true,
-  })
-  deleted_at: Date;
 }

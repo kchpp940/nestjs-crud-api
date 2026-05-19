@@ -1,4 +1,5 @@
 import {
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsString,
@@ -6,9 +7,10 @@ import {
   Max,
   Min,
   MinLength,
-  IsOptional,
+  NotEquals,
+  ValidateIf,
 } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateProductDto {
   @IsNotEmpty()
@@ -29,9 +31,10 @@ export class CreateProductDto {
   @ApiProperty()
   description: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  @ApiPropertyOptional()
-  category?: string;
+  @ValidateIf((_, value) => value !== undefined)
+  @NotEquals(null, { message: 'category_id must not be null' })
+  @IsInt({ message: 'category_id must be an integer' })
+  @Min(1, { message: 'category_id must be a positive integer' })
+  @ApiProperty({ required: false, nullable: false, type: 'integer' })
+  category_id?: number;
 }

@@ -4,37 +4,35 @@ import { Repository } from 'typeorm';
 import {
   CreateProductDto,
   UpdateProductDto,
-  QueryProductDto,
-  PaginatedProductsResultDto,
+  ProductResponseDto,
 } from './dto/index';
+import { CategorySummaryDto } from '../categories/dto/category-summary.dto';
 import { Product } from './product.entity';
-import { ProductQueryBuilder } from './product-query.builder';
+import { CategoriesService } from '../categories/categories.service';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product) private productRepository: Repository<Product>,
-    private productQueryBuilder: ProductQueryBuilder,
+    private categoriesService: CategoriesService,
   ) {}
 
-  async getAll(query: QueryProductDto): Promise<PaginatedProductsResultDto> {
-    const qb = this.productQueryBuilder.build(this.productRepository, query);
-    const [data, total] = await qb.getManyAndCount();
-
-    return {
-      data,
-      page: query.page,
-      limit: query.limit,
-      total,
-      totalPages: Math.ceil(total / query.limit),
-    };
+  async getAll(category_id?: number): Promise<ProductResponseDto[]> {
+    const where = category_id ? { category_id } : {};
+    const products = await this.productRepository.find({
+      where,
+      relations: ['category'],
+    });
+    return products.map((product) => this.toResponseDto(product));
   }
 
-  async getOneById(id: number): Promise<Product> {
+  async getOneById(id: number): Promise<ProductResponseDto> {
     try {
-      return await this.productRepository.findOneOrFail({
+      const product = await this.productRepository.findOneOrFail({
         where: { product_id: id },
+        relations: ['category'],
       });
+      return this.toResponseDto(product);
     } catch (err) {
       console.log('Get one product by id error: ', err.message ?? err);
       throw new HttpException(
@@ -44,12 +42,26 @@ export class ProductsService {
     }
   }
 
-  async create(product: CreateProductDto): Promise<Product> {
+  async create(product: CreateProductDto): Promise<ProductResponseDto> {
+    if (product.category_id !== undefined) {
+      if (product.category_id === null) {
+        throw new HttpException(
+          'category_id must not be null',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      await this.categoriesService.validateExists(product.category_id);
+    }
+
     const createdProduct = this.productRepository.create(product);
-    return await this.productRepository.save(createdProduct);
+    const saved = await this.productRepository.save(createdProduct);
+    return this.getOneById(saved.product_id);
   }
 
-  async update(id: number, product: UpdateProductDto): Promise<Product> {
+  async update(
+    id: number,
+    product: UpdateProductDto,
+  ): Promise<ProductResponseDto> {
     let foundProduct = await this.productRepository.findOneBy({
       product_id: id,
     });
@@ -61,8 +73,19 @@ export class ProductsService {
       );
     }
 
+    if (product.category_id !== undefined) {
+      if (product.category_id === null) {
+        throw new HttpException(
+          'category_id must not be null',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      await this.categoriesService.validateExists(product.category_id);
+    }
+
     foundProduct = { ...foundProduct, ...product, updated_at: new Date() };
-    return await this.productRepository.save(foundProduct);
+    await this.productRepository.save(foundProduct);
+    return this.getOneById(id);
   }
 
   async delete(id: number): Promise<number> {
@@ -77,7 +100,28 @@ export class ProductsService {
       );
     }
 
-    await this.productRepository.softDelete(id);
+    await this.productRepository.delete(id);
     return foundProduct.product_id;
+  }
+
+  private toResponseDto(product: Product): ProductResponseDto {
+    const dto: ProductResponseDto = {
+      product_id: product.product_id,
+      name: product.name,
+      price: product.price,
+      description: product.description,
+      category_id: product.category_id,
+      created_at: product.created_at,
+      updated_at: product.updated_at,
+    };
+
+    if (product.category) {
+      dto.category = {
+        category_id: product.category.category_id,
+        name: product.category.name,
+      } as CategorySummaryDto;
+    }
+
+    return dto;
   }
 }
