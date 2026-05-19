@@ -6,7 +6,6 @@ import {
   Max,
   Min,
   MinLength,
-  IsInt,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -28,9 +27,4 @@ export class CreateProductDto {
   @IsString({ message: 'description must be a text' })
   @ApiProperty()
   description: string;
-
-  @IsInt()
-  @Min(0)
-  @ApiProperty({ description: '商品库存数量', default: 0 })
-  stock: number = 0;
 }

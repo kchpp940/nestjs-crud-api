@@ -9,21 +9,36 @@ import {
   UsePipes,
   ValidationPipe,
   Patch,
-  HttpCode,
+  Query,
   HttpStatus,
 } from '@nestjs/common';
 import {
   ApiOperation,
   ApiResponse,
   ApiTags,
+  ApiQuery,
+  ApiOkResponse,
 } from '@nestjs/swagger';
+import {
+  PaginatedResponse,
+  SingleResponse,
+} from '../common/dto/pagination.dto';
+import {
+  createPaginatedResponseDto,
+  createSingleResponseDto,
+} from '../common/dto/api-response.dto';
 import {
   CreateProductDto,
   UpdateProductDto,
-  UpdateStockDto,
   ProductResponseDto,
+  ProductQueryDto,
+  SortField,
+  SortOrder,
 } from './dto/index';
 import { ProductsService } from './products.service';
+
+const PaginatedProductResponse = createPaginatedResponseDto(ProductResponseDto);
+const SingleProductResponse = createSingleResponseDto(ProductResponseDto);
 
 @ApiTags('products')
 @Controller('products')
@@ -31,98 +46,114 @@ export class ProductsController {
   constructor(private productsService: ProductsService) {}
 
   @Get()
-  @ApiOperation({ summary: '获取所有商品' })
-  @ApiResponse({
-    status: 200,
-    description: '返回所有商品列表',
-    type: [ProductResponseDto],
+  @ApiOperation({
+    summary: 'Get all products with pagination, search, filter and sorting',
   })
-  async GetAll(): Promise<ProductResponseDto[]> {
-    return this.productsService.getAll();
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page (default: 10)',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by name or description',
+  })
+  @ApiQuery({
+    name: 'minPrice',
+    required: false,
+    type: Number,
+    description: 'Minimum price',
+  })
+  @ApiQuery({
+    name: 'maxPrice',
+    required: false,
+    type: Number,
+    description: 'Maximum price',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    enum: SortField,
+    description: 'Field to sort by',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    enum: SortOrder,
+    description: 'Sort order',
+  })
+  @ApiOkResponse({
+    description: 'Paginated list of products',
+    type: PaginatedProductResponse,
+  })
+  async findAll(
+    @Query() queryDto: ProductQueryDto,
+  ): Promise<PaginatedResponse<ProductResponseDto>> {
+    return this.productsService.findAll(queryDto);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: '根据ID获取单个商品' })
+  @ApiOperation({ summary: 'Get a single product by id' })
+  @ApiOkResponse({ description: 'Product found', type: SingleProductResponse })
   @ApiResponse({
-    status: 200,
-    description: '返回指定商品',
-    type: ProductResponseDto,
+    status: HttpStatus.NOT_FOUND,
+    description: 'Product not found',
   })
-  @ApiResponse({ status: 404, description: '商品不存在' })
-  async GetOne(
+  async findOne(
     @Param('id', ParseIntPipe) id: number,
-  ): Promise<ProductResponseDto> {
-    return this.productsService.getOneById(id);
+  ): Promise<SingleResponse<ProductResponseDto>> {
+    return this.productsService.findOne(id);
   }
 
   @Post()
-  @ApiOperation({ summary: '创建新商品' })
+  @ApiOperation({ summary: 'Create a new product' })
   @ApiResponse({
-    status: 201,
-    description: '商品创建成功',
-    type: ProductResponseDto,
+    status: HttpStatus.CREATED,
+    description: 'Product created',
+    type: SingleProductResponse,
   })
-  @ApiResponse({ status: 400, description: '请求参数错误' })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Invalid input' })
   async create(
-    @Body() product: CreateProductDto,
-  ): Promise<ProductResponseDto> {
-    return this.productsService.create(product);
+    @Body() createDto: CreateProductDto,
+  ): Promise<SingleResponse<ProductResponseDto>> {
+    return this.productsService.create(createDto);
   }
 
   @Patch(':id')
   @UsePipes(ValidationPipe)
-  @ApiOperation({ summary: '更新商品信息' })
-  @ApiResponse({
-    status: 200,
-    description: '商品更新成功',
-    type: ProductResponseDto,
+  @ApiOperation({ summary: 'Update a product by id' })
+  @ApiOkResponse({
+    description: 'Product updated',
+    type: SingleProductResponse,
   })
-  @ApiResponse({ status: 404, description: '商品不存在' })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Product not found',
+  })
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() product: UpdateProductDto,
-  ): Promise<ProductResponseDto> {
-    return this.productsService.update(id, product);
+    @Body() updateDto: UpdateProductDto,
+  ): Promise<SingleResponse<ProductResponseDto>> {
+    return this.productsService.update(id, updateDto);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: '删除商品' })
-  @ApiResponse({ status: 200, description: '商品删除成功' })
-  @ApiResponse({ status: 404, description: '商品不存在' })
+  @ApiOperation({ summary: 'Delete a product by id' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Product deleted' })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Product not found',
+  })
   async delete(@Param('id') id: number): Promise<number> {
     return this.productsService.delete(id);
-  }
-
-  @Post(':id/stock/increase')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: '增加商品库存' })
-  @ApiResponse({
-    status: 200,
-    description: '库存增加成功',
-    type: ProductResponseDto,
-  })
-  @ApiResponse({ status: 404, description: '商品不存在' })
-  async increaseStock(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateStockDto: UpdateStockDto,
-  ): Promise<ProductResponseDto> {
-    return this.productsService.increaseStock(id, updateStockDto.quantity);
-  }
-
-  @Post(':id/stock/decrease')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: '扣减商品库存' })
-  @ApiResponse({
-    status: 200,
-    description: '库存扣减成功',
-    type: ProductResponseDto,
-  })
-  @ApiResponse({ status: 400, description: '库存不足' })
-  @ApiResponse({ status: 404, description: '商品不存在' })
-  async decreaseStock(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateStockDto: UpdateStockDto,
-  ): Promise<ProductResponseDto> {
-    return this.productsService.decreaseStock(id, updateStockDto.quantity);
   }
 }

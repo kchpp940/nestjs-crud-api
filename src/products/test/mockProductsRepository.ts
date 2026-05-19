@@ -3,6 +3,9 @@ import { productsStub, productStub } from './product.stub';
 
 export const mockProductsRepository = {
   find: jest.fn().mockResolvedValue(productsStub()),
+  findAndCount: jest
+    .fn()
+    .mockResolvedValue([productsStub(), productsStub().length]),
   findOneOrFail: jest.fn().mockResolvedValue(productStub()),
   findOneBy: jest.fn().mockResolvedValue(productStub()),
   create: jest.fn().mockResolvedValue(productStub()),
