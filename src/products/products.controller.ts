@@ -12,61 +12,33 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiOperation,
-  ApiQuery,
-  ApiResponse,
-  ApiExtraModels,
-  getSchemaPath,
-} from '@nestjs/swagger';
-import {
   CreateProductDto,
-  UpdateProductDto,
   GetProductsQueryDto,
-  PaginatedResponseDto,
-  PaginationMetaDto,
+  PaginatedProductsResponseDto,
+  ProductResponseDto,
+  UpdateProductDto,
 } from './dto/index';
-import { Product } from './product.entity';
 import { ProductsService } from './products.service';
 
 @Controller('products')
-@ApiExtraModels(PaginatedResponseDto, PaginationMetaDto)
 export class ProductsController {
   constructor(private productsService: ProductsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get products with pagination, search, filter and sort' })
-  @ApiQuery({ type: GetProductsQueryDto })
-  @ApiResponse({
-    status: 200,
-    description: 'Paginated list of products',
-    schema: {
-      allOf: [
-        { $ref: getSchemaPath(PaginatedResponseDto) },
-        {
-          properties: {
-            data: {
-              type: 'array',
-              items: { $ref: getSchemaPath(Product) },
-            },
-            meta: { $ref: getSchemaPath(PaginationMetaDto) },
-          },
-        },
-      ],
-    },
-  })
+  @UsePipes(new ValidationPipe({ transform: true }))
   async GetAll(
     @Query() query: GetProductsQueryDto,
-  ): Promise<PaginatedResponseDto<Product>> {
+  ): Promise<PaginatedProductsResponseDto> {
     return this.productsService.getAll(query);
   }
 
   @Get(':id')
-  async GetOne(@Param('id', ParseIntPipe) id: number): Promise<Product> {
+  async GetOne(@Param('id', ParseIntPipe) id: number): Promise<ProductResponseDto> {
     return this.productsService.getOneById(id);
   }
 
   @Post()
-  async create(@Body() product: CreateProductDto): Promise<Product> {
+  async create(@Body() product: CreateProductDto): Promise<ProductResponseDto> {
     return this.productsService.create(product);
   }
 
@@ -75,12 +47,17 @@ export class ProductsController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() product: UpdateProductDto,
-  ): Promise<Product> {
+  ): Promise<ProductResponseDto> {
     return this.productsService.update(id, product);
   }
 
   @Delete(':id')
   async delete(@Param('id') id: number): Promise<number> {
     return this.productsService.delete(id);
+  }
+
+  @Post(':id/restore')
+  async restore(@Param('id', ParseIntPipe) id: number): Promise<ProductResponseDto> {
+    return this.productsService.restore(id);
   }
 }

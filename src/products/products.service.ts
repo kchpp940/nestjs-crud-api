@@ -1,11 +1,12 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Brackets } from 'typeorm';
+import { Repository } from 'typeorm';
 import {
   CreateProductDto,
-  UpdateProductDto,
   GetProductsQueryDto,
-  PaginatedResponseDto,
+  PaginatedProductsResponseDto,
+  ProductResponseDto,
+  UpdateProductDto,
 } from './dto/index';
 import { Product } from './product.entity';
 
@@ -15,23 +16,33 @@ export class ProductsService {
     @InjectRepository(Product) private productRepository: Repository<Product>,
   ) {}
 
+  private toResponseDto(product: Product): ProductResponseDto {
+    return {
+      product_id: product.product_id,
+      name: product.name,
+      price: product.price,
+      description: product.description,
+      created_at: product.created_at,
+      updated_at: product.updated_at,
+    };
+  }
+
   async getAll(
     query: GetProductsQueryDto,
-  ): Promise<PaginatedResponseDto<Product>> {
-    const { page, limit, search, minPrice, maxPrice, sortBy, order } = query;
+  ): Promise<PaginatedProductsResponseDto> {
+    const { page, limit, search, minPrice, maxPrice, sortBy, sortOrder } =
+      query;
 
-    const queryBuilder = this.productRepository.createQueryBuilder('product');
+    const skip = (page - 1) * limit;
+
+    const queryBuilder = this.productRepository
+      .createQueryBuilder('product')
+      .where('product.deleted_at IS NULL');
 
     if (search) {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where('product.name LIKE :search', {
-            search: `%${search}%`,
-          }).orWhere('product.description LIKE :search', {
-            search: `%${search}%`,
-          });
-        }),
-      );
+      queryBuilder.andWhere('product.name LIKE :search', {
+        search: `%${search}%`,
+      });
     }
 
     if (minPrice !== undefined) {
@@ -42,32 +53,34 @@ export class ProductsService {
       queryBuilder.andWhere('product.price <= :maxPrice', { maxPrice });
     }
 
-    queryBuilder.orderBy(`product.${sortBy}`, order);
+    queryBuilder.orderBy(`product.${sortBy}`, sortOrder);
 
-    const skip = (page - 1) * limit;
-    queryBuilder.skip(skip).take(limit);
+    const [products, total] = await queryBuilder
+      .skip(skip)
+      .take(limit)
+      .getManyAndCount();
 
-    const [data, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
 
     return {
-      data,
+      data: products.map((product) => this.toResponseDto(product)),
       meta: {
         page,
         limit,
         total,
         totalPages,
-        hasNext: page < totalPages,
-        hasPrev: page > 1,
       },
     };
   }
 
-  async getOneById(id: number): Promise<Product> {
+  async getOneById(id: number): Promise<ProductResponseDto> {
     try {
-      return await this.productRepository.findOneOrFail({
-        where: { product_id: id },
-      });
+      const product = await this.productRepository
+        .createQueryBuilder('product')
+        .where('product.product_id = :id', { id })
+        .andWhere('product.deleted_at IS NULL')
+        .getOneOrFail();
+      return this.toResponseDto(product);
     } catch (err) {
       console.log('Get one product by id error: ', err.message ?? err);
       throw new HttpException(
@@ -77,15 +90,21 @@ export class ProductsService {
     }
   }
 
-  async create(product: CreateProductDto): Promise<Product> {
+  async create(product: CreateProductDto): Promise<ProductResponseDto> {
     const createdProduct = this.productRepository.create(product);
-    return await this.productRepository.save(createdProduct);
+    const savedProduct = await this.productRepository.save(createdProduct);
+    return this.toResponseDto(savedProduct);
   }
 
-  async update(id: number, product: UpdateProductDto): Promise<Product> {
-    let foundProduct = await this.productRepository.findOneBy({
-      product_id: id,
-    });
+  async update(
+    id: number,
+    product: UpdateProductDto,
+  ): Promise<ProductResponseDto> {
+    let foundProduct = await this.productRepository
+      .createQueryBuilder('product')
+      .where('product.product_id = :id', { id })
+      .andWhere('product.deleted_at IS NULL')
+      .getOne();
 
     if (!foundProduct) {
       throw new HttpException(
@@ -95,12 +114,14 @@ export class ProductsService {
     }
 
     foundProduct = { ...foundProduct, ...product, updated_at: new Date() };
-    return await this.productRepository.save(foundProduct);
+    const savedProduct = await this.productRepository.save(foundProduct);
+    return this.toResponseDto(savedProduct);
   }
 
   async delete(id: number): Promise<number> {
-    const foundProduct = await this.productRepository.findOneBy({
-      product_id: id,
+    const foundProduct = await this.productRepository.findOne({
+      where: { product_id: id },
+      withDeleted: true,
     });
 
     if (!foundProduct) {
@@ -110,7 +131,44 @@ export class ProductsService {
       );
     }
 
-    await this.productRepository.delete(id);
+    if (foundProduct.deleted_at) {
+      throw new HttpException(
+        `Product with id ${id} has already been deleted.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    await this.productRepository.softDelete(id);
     return foundProduct.product_id;
+  }
+
+  async restore(id: number): Promise<ProductResponseDto> {
+    const foundProduct = await this.productRepository.findOne({
+      where: { product_id: id },
+      withDeleted: true,
+    });
+
+    if (!foundProduct) {
+      throw new HttpException(
+        `Product with id ${id} not found.`,
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    if (!foundProduct.deleted_at) {
+      throw new HttpException(
+        `Product with id ${id} is not deleted.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    await this.productRepository.restore(id);
+
+    const restoredProduct = await this.productRepository
+      .createQueryBuilder('product')
+      .where('product.product_id = :id', { id })
+      .andWhere('product.deleted_at IS NULL')
+      .getOne();
+    return this.toResponseDto(restoredProduct);
   }
 }

@@ -8,7 +8,6 @@ import {
   MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { PRICE_MIN, PRICE_MAX } from './price.constants';
 
 export class CreateProductDto {
   @IsNotEmpty()
@@ -20,9 +19,9 @@ export class CreateProductDto {
 
   @IsNotEmpty()
   @IsNumber()
-  @Min(PRICE_MIN)
-  @Max(PRICE_MAX)
-  @ApiProperty({ minimum: PRICE_MIN, maximum: PRICE_MAX })
+  @Max(9999999999)
+  @Min(0)
+  @ApiProperty()
   price: number;
 
   @IsString({ message: 'description must be a text' })
