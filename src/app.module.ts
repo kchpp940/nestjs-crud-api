@@ -6,11 +6,13 @@ const envModule = ConfigModule.forRoot({
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { typeormConnectionConfig } from 'src/config/typeorm.config';
 import { ProductsModule } from './products/products.module';
+import { CommonModule } from './common/common.module';
 
 @Module({
   imports: [
     envModule,
     TypeOrmModule.forRoot(typeormConnectionConfig),
+    CommonModule,
     ProductsModule,
   ],
 })

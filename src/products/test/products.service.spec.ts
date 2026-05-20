@@ -1,4 +1,3 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -6,6 +5,16 @@ import { Product } from '../product.entity';
 import { ProductsService } from '../products.service';
 import { mockProductsRepository } from './mockProductsRepository';
 import { productsStub, productStub } from './product.stub';
+import { BusinessException } from '../../common/errors/business.exception';
+import { LoggerService } from '../../common/logger/logger.service';
+
+const mockLoggerService = {
+  log: jest.fn(),
+  error: jest.fn(),
+  warn: jest.fn(),
+  debug: jest.fn(),
+  verbose: jest.fn(),
+};
 
 describe('ProductsService', () => {
   let service: ProductsService;
@@ -18,6 +27,10 @@ describe('ProductsService', () => {
         {
           provide: getRepositoryToken(Product),
           useValue: mockProductsRepository,
+        },
+        {
+          provide: LoggerService,
+          useValue: mockLoggerService,
         },
       ],
     }).compile();
@@ -49,17 +62,14 @@ describe('ProductsService', () => {
       });
     });
 
-    it("should return an http error when product id doesn't exist", async () => {
+    it("should return an error when product id doesn't exist", async () => {
       const id = 10;
       const spy = jest
         .spyOn(productRepository, 'findOneOrFail')
         .mockImplementationOnce(() => {
-          throw new HttpException(
-            `Product with id ${id} not found.`,
-            HttpStatus.NOT_FOUND,
-          );
+          throw new Error('Not found');
         });
-      await expect(service.getOneById(id)).rejects.toThrowError(HttpException);
+      await expect(service.getOneById(id)).rejects.toThrowError(BusinessException);
       expect(spy).toBeCalledTimes(1);
       expect(spy).toBeCalledWith({
         where: { product_id: id },
@@ -91,13 +101,13 @@ describe('ProductsService', () => {
       expect(productRepository.save).toBeCalledWith(updatedProduct);
     });
 
-    it("should return an http error when product id doesn't exist", async () => {
+    it("should return an error when product id doesn't exist", async () => {
       const id = 10;
       const spy = jest
         .spyOn(productRepository, 'findOneBy')
         .mockImplementationOnce(() => undefined);
       await expect(service.update(id, productStub())).rejects.toThrowError(
-        HttpException,
+        BusinessException,
       );
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy).toHaveBeenCalledWith({
@@ -118,12 +128,12 @@ describe('ProductsService', () => {
       expect(productRepository.delete).toBeCalledTimes(1);
     });
 
-    it("should return an http error when product id doesn't exist", async () => {
+    it("should return an error when product id doesn't exist", async () => {
       const id = 10;
       const spy = jest
         .spyOn(productRepository, 'findOneBy')
         .mockImplementationOnce(() => undefined);
-      await expect(service.delete(id)).rejects.toThrowError(HttpException);
+      await expect(service.delete(id)).rejects.toThrowError(BusinessException);
       expect(spy).toBeCalledTimes(1);
       expect(spy).toBeCalledWith({
         product_id: id,

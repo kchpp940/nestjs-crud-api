@@ -1,6 +1,13 @@
-import { MigrationInterface, QueryRunner, Table, TableForeignKey } from 'typeorm';
+import {
+  MigrationInterface,
+  QueryRunner,
+  Table,
+  TableForeignKey,
+} from 'typeorm';
 
-export class UpgradeFromSynchronize1716200000000 implements MigrationInterface {
+export class UpgradeExistingDatabase1716200000001
+  implements MigrationInterface
+{
   public async up(queryRunner: QueryRunner): Promise<void> {
     const hasCategoriesTable = await queryRunner.hasTable('categories');
     const hasProductsTable = await queryRunner.hasTable('products');
@@ -50,14 +57,18 @@ export class UpgradeFromSynchronize1716200000000 implements MigrationInterface {
     if (hasProductsTable) {
       const productsTable = await queryRunner.getTable('products');
 
-      const priceColumn = productsTable.columns.find((col) => col.name === 'price');
+      const priceColumn = productsTable.columns.find(
+        (col) => col.name === 'price',
+      );
       if (priceColumn && priceColumn.type !== 'decimal') {
         await queryRunner.query(
           'ALTER TABLE products MODIFY COLUMN price DECIMAL(10,2) NOT NULL',
         );
       }
 
-      const descriptionColumn = productsTable.columns.find((col) => col.name === 'description');
+      const descriptionColumn = productsTable.columns.find(
+        (col) => col.name === 'description',
+      );
       if (descriptionColumn && !descriptionColumn.isNullable) {
         await queryRunner.query(
           'ALTER TABLE products MODIFY COLUMN description TEXT NULL',

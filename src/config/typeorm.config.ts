@@ -1,8 +1,6 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 
-const port: number = parseInt(<string>process.env.MYSQL_PORT) || 3306;
-const isDevelopment = process.env.NODE_ENV === 'development';
-const useSynchronize = process.env.TYPEORM_USE_SYNCHRONIZE === 'true';
+const port: number = parseInt(<string>process.env.PORT) || 3306;
 
 export const typeormConnectionConfig: TypeOrmModuleOptions = {
   type: 'mysql',
@@ -12,10 +10,6 @@ export const typeormConnectionConfig: TypeOrmModuleOptions = {
   password: process.env.MYSQL_PASSWORD,
   database: process.env.MYSQL_DATABASE,
   entities: ['dist/**/*.entity{.ts,.js}'],
-  synchronize: useSynchronize,
-  migrations: ['dist/migrations/**/*{.ts,.js}'],
-  migrationsRun: !useSynchronize,
-  migrationsTransactionMode: 'each',
+  synchronize: true,
   timezone: 'utc',
-  logging: isDevelopment,
 };
