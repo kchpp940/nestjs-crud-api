@@ -1,36 +1,11 @@
-import { Product } from '../entities';
-import { ProductMapper } from '../mappers';
-import {
-  productsEntityStub,
-  productEntityStub,
-  productResponseStub,
-  productsResponseStub,
-  productDeletedResponseStub,
-} from './product.stub';
-
-const mockQueryBuilder = {
-  getManyAndCount: jest
-    .fn()
-    .mockResolvedValue([productsEntityStub(), productsEntityStub().length]),
-};
-
-export const mockProductsQueryBuilder = {
-  buildFindAll: jest.fn().mockReturnValue(mockQueryBuilder),
-};
-
-export const mockProductMapper: jest.Mocked<ProductMapper> = {
-  toResponse: jest.fn().mockReturnValue(productResponseStub()),
-  toListResponse: jest.fn().mockReturnValue({
-    items: productsResponseStub(),
-    total: 2,
-  }),
-  toDeletedResponse: jest.fn().mockReturnValue(productDeletedResponseStub()),
-};
+import { Product } from '../product.entity';
+import { productsStub, productStub } from './product.stub';
 
 export const mockProductsRepository = {
-  findOneOrFail: jest.fn().mockResolvedValue(productEntityStub()),
-  findOneBy: jest.fn().mockResolvedValue(productEntityStub()),
-  create: jest.fn().mockReturnValue(productEntityStub()),
+  find: jest.fn().mockResolvedValue(productsStub()),
+  findOneOrFail: jest.fn().mockResolvedValue(productStub()),
+  findOneBy: jest.fn().mockResolvedValue(productStub()),
+  create: jest.fn().mockResolvedValue(productStub()),
   save: jest.fn((product: Product) => product),
-  delete: jest.fn(),
+  delete: jest.fn((id: number) => id),
 };

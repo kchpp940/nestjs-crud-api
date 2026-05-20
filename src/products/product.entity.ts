@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Category } from '../categories/category.entity';
 
 @Entity({ name: 'products' })
 export class Product {
@@ -11,7 +12,9 @@ export class Product {
   name: string;
 
   @Column({
-    type: 'float',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
     nullable: false,
   })
   price: number;
@@ -20,6 +23,11 @@ export class Product {
     type: 'text',
   })
   description: string;
+
+  @Column({
+    nullable: true,
+  })
+  category_id: number;
 
   @Column({
     nullable: false,
@@ -32,4 +40,10 @@ export class Product {
     default: () => 'CURRENT_TIMESTAMP',
   })
   updated_at: Date;
+
+  @ManyToOne(() => Category, (category) => category.products, {
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'category_id' })
+  category: Category;
 }
