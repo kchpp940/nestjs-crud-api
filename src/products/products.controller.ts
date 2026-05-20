@@ -9,41 +9,53 @@ import {
   UsePipes,
   ValidationPipe,
   Patch,
+  Query,
 } from '@nestjs/common';
-import { CreateProductDto, UpdateProductDto } from './dto/index';
-import { Product } from './product.entity';
+import { CreateProductDto, UpdateProductDto } from './dto';
+import { FindProductsQuery } from './types';
+import {
+  ProductResponse,
+  ProductListResponse,
+  ProductDeletedResponse,
+} from './responses';
 import { ProductsService } from './products.service';
 
 @Controller('products')
 export class ProductsController {
-  constructor(private productsService: ProductsService) {}
+  constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  async GetAll(): Promise<Product[]> {
-    return this.productsService.getAll();
+  async findAll(
+    @Query() query: FindProductsQuery,
+  ): Promise<ProductListResponse> {
+    return this.productsService.findAll(query);
   }
 
   @Get(':id')
-  async GetOne(@Param('id', ParseIntPipe) id: number): Promise<Product> {
-    return this.productsService.getOneById(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ProductResponse> {
+    return this.productsService.findOne(id);
   }
 
   @Post()
-  async create(@Body() product: CreateProductDto): Promise<Product> {
-    return this.productsService.create(product);
+  async create(@Body() dto: CreateProductDto): Promise<ProductResponse> {
+    return this.productsService.create(dto);
   }
 
   @Patch(':id')
   @UsePipes(ValidationPipe)
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() product: UpdateProductDto,
-  ): Promise<Product> {
-    return this.productsService.update(id, product);
+    @Body() dto: UpdateProductDto,
+  ): Promise<ProductResponse> {
+    return this.productsService.update(id, dto);
   }
 
   @Delete(':id')
-  async delete(@Param('id') id: number): Promise<number> {
-    return this.productsService.delete(id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ProductDeletedResponse> {
+    return this.productsService.remove(id);
   }
 }
