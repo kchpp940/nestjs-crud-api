@@ -1,12 +1,9 @@
 version: '3.8'
-
 services:
   mysql-products-db:
-    image: mysql:8.0
-    container_name: mysql-products-db
-    restart: unless-stopped
+    image: mysql
     ports:
-      - ${MYSQL_PORT}:3306
+      - 3306:${MYSQL_PORT}
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
@@ -22,15 +19,37 @@ services:
       retries: 5
       start_period: 30s
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - ${API_PORT}:${API_PORT}
+    environment:
+      MYSQL_HOST: mysql-products-db
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      API_PORT: ${API_PORT}
+    depends_on:
+      mysql-products-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:${API_PORT}/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
   adminer:
-    image: adminer:latest
-    container_name: adminer
-    restart: unless-stopped
+    image: adminer
+    restart: always
     ports:
       - 8080:8080
     depends_on:
-      - mysql-products-db
-
+      mysql-products-db:
+        condition: service_healthy
 volumes:
   mysql_products_volume:
     driver: local

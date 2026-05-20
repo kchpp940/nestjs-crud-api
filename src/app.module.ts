@@ -1,18 +1,19 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+const envModule = ConfigModule.forRoot({
+  isGlobal: true,
+});
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { typeormConnectionConfig } from 'src/config/typeorm.config';
 import { ProductsModule } from './products/products.module';
-import { typeormConnectionConfig } from './config/typeorm.config';
-import { validate } from './config/env.validation';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      validate,
-    }),
+    envModule,
     TypeOrmModule.forRoot(typeormConnectionConfig),
     ProductsModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

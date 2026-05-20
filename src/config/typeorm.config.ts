@@ -1,15 +1,15 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
-import { join } from 'path';
+
+const port: number = parseInt(<string>process.env.PORT) || 3306;
 
 export const typeormConnectionConfig: TypeOrmModuleOptions = {
   type: 'mysql',
   host: process.env.MYSQL_HOST,
-  port: parseInt(process.env.MYSQL_PORT as string, 10),
+  port: port,
   username: process.env.MYSQL_USER,
   password: process.env.MYSQL_PASSWORD,
   database: process.env.MYSQL_DATABASE,
-  entities: [join(__dirname, '..', '**', '*.entity.{ts,js}')],
-  synchronize: process.env.NODE_ENV === 'development',
+  entities: ['dist/**/*.entity{.ts,.js}'],
+  synchronize: true,
   timezone: 'utc',
-  logging: process.env.NODE_ENV === 'development',
 };
